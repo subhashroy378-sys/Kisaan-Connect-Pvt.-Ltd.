@@ -1,3 +1,4 @@
+import { Profile, Delivery, Details, Saved, Updates, Purchase } from "./Customer";
 import { FarmApplication } from "./Farm";
 import Dashboard from "./Dashboard";
 import React, { useState, useEffect } from "react";
@@ -36,6 +37,9 @@ function App({ initial, account }) {
     [message, say] = useState(""),
     [busy, setBusy] = useState(false),
     [admin, setAdmin] = useState(null);
+  const [sku, selectProduct] = useState(null);
+  const product = data.products.find(p => p.id === sku);
+  function view(id) { selectProduct(id); open("details"); }
   const [orderKey, setKey] = useState("");
   const available = new Set(data.products.map((p) => p.id));
   const cart = basket.cart.filter((i) => available.has(i.sku)),
@@ -148,6 +152,34 @@ function App({ initial, account }) {
     setData(catalog);
     open("admin");
   }
+  function saveCustomer(path, values, message, destination) {
+    run(async () => {
+      await api("customer/" + path, values);
+      setUser(await api("me"));
+      if (path !== "profile") setData(await api("catalog"));
+      if (destination) open(destination);
+      notify(message);
+    });
+  }
+  // Only refresh orders in the background to preserve unsaved edits.
+  useEffect(() => {
+    if (!user?._id) return;
+    let active = true;
+    const known = new Map(user.orders.map(o => [o._id, o.status]));
+    async function poll() {
+      if (document.hidden) return;
+      try {
+        const current = await api("me");
+        if (!active || current?._id !== user._id) return;
+        const changed = current.orders.find(o => known.get(o._id) !== o.status);
+        if (!changed) return;
+        notify("Order #" + changed._id.slice(-8) + " · " + changed.status);
+        setUser(old => old && ({ ...old, orders: current.orders }));
+      } catch { /* Retry at the next interval. */ }
+    }
+    const interval = setInterval(poll, 30000);
+    return () => { active = false; clearInterval(interval); };
+  }, [user?.orders]);
   function checkout(e) {
     e.preventDefault();
     const values = fields(e.currentTarget);
@@ -167,6 +199,7 @@ function App({ initial, account }) {
       <Store
         {...{
           data,
+          view,
           add,
           user,
           contact,
@@ -249,7 +282,7 @@ function App({ initial, account }) {
             if (e.target === e.currentTarget) open("");
           }}
         >
-          <div role="dialog" aria-modal="true" className="modal" key={panel}>
+          <div role="dialog" aria-modal="true" className={"modal " + (["orders","saved","details"].includes(panel) ? "buyer-wide" : "")} key={panel}>
             <div className="modal-head">
               <h2>
                 {
@@ -258,6 +291,10 @@ function App({ initial, account }) {
                     signup: "Create account",
                     apply: "Register your farm",
                     orders: "My Orders",
+                    profile: "Profile & addresses",
+                    saved: "My wishlist",
+                    updates: "Order updates",
+                    details: product?.name || "Product details",
                     checkout: "Checkout",
                     account: user?.name,
                     admin: "Manage store",
@@ -313,10 +350,17 @@ function App({ initial, account }) {
                   }
                 />
               )}
+              {panel === "profile" && <Profile user={user} busy={busy} save={saveCustomer}/>}
+              {panel === "saved" && <Saved {...{data,wishlist,wish,view,add}}/>}
+              {panel === "updates" && <Updates orders={user.orders} open={open}/>}
+              {panel === "details" && <Details {...{product,data,wish,wishlist,add}}/>}
               {panel === "account" && (
                 <>
                   <p>{user.email}</p>
                   <small>Account ID · {user._id}</small>
+                  <button className="filter-tab" onClick={()=>open("profile")}>Profile &amp; addresses</button>
+                  <button className="filter-tab" onClick={()=>open("saved")}>My wishlist ({wishlist.length})</button>
+                  <button className="filter-tab" onClick={()=>open("updates")}>Order updates</button>
                   <button className="form-btn" onClick={() => open("orders")}>
                     My Orders
                   </button>
@@ -369,19 +413,7 @@ function App({ initial, account }) {
               )}
               {panel === "checkout" && (
                 <form onSubmit={checkout}>
-                  <textarea
-                    name="address"
-                    placeholder="Delivery address including PIN"
-                    required
-                    minLength={8}
-                  />
-                  <input
-                    name="phone"
-                    type="tel"
-                    pattern="[0-9]{10}"
-                    placeholder="10-digit mobile number"
-                    required
-                  />
+                  <Delivery user={user}/>
                   {items.map((i) => (
                     <p key={i.sku}>
                       {i.name} × {i.qty} {i.farmer && " · " + i.farmer} · ₹
@@ -398,7 +430,7 @@ function App({ initial, account }) {
                 <>
                   {!user.orders.length && "No orders yet."}
                   {user.orders.map((o) => (
-                    <Order key={o._id} order={o} />
+                    <Purchase key={o._id} order={o} user={user} busy={busy} save={saveCustomer}/>
                   ))}
                   <button
                     className="filter-tab"

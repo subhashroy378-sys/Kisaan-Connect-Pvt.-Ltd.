@@ -16,6 +16,12 @@ export default function Store(props) {
     notify: showToast,
   } = props;
   const [farm, chooseFarm] = useState("");
+  const reviews = [
+    ...(data.ratings || []).map(r => ({
+      ...r, role: "Verified buyer · " + (data.products.find(p=>p.id===r.sku)?.name || "Kisaan Connect")
+    })),
+    ...data.reviews,
+  ];
   const [locationHidden, setLocationHidden] = useState(false);
   function detectLocation() {
     if (!navigator.geolocation) {
@@ -207,7 +213,7 @@ export default function Store(props) {
               [data.farmers.length, "Farmers"],
               [data.delivered, "Orders Delivered"],
               [data.products.length, "Products"],
-              [data.reviews.length, "Reviews"],
+              [reviews.length, "Reviews"],
             ].map(([n, label]) => (
               <div className="stat" key={label}>
                 <span className="stat-num" data-target={n}>
@@ -309,7 +315,7 @@ export default function Store(props) {
         </div>
         <div className="testimonials-track-wrap">
           <div className="testimonials-track" id="testimonialsTrack">
-            <Reviews rows={data.reviews} />
+            <Reviews rows={reviews} />
           </div>
         </div>
       </section>
@@ -589,6 +595,9 @@ export default function Store(props) {
                 >
                   My Cart
                 </a>
+              </li>
+              <li>
+                <a href="#saved" onClick={e=>{e.preventDefault();open("saved")}}>My wishlist</a>
               </li>
               <li>
                 <a href="#contact">Become a Partner</a>

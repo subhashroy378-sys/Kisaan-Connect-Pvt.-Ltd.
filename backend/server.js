@@ -33,6 +33,7 @@ const User = model("User", {
   name: String,
   password: String,
   admin: Boolean,
+  phone:String, addresses:[{label:String,address:String,phone:String}],
   farm: {
     name: String,
     loc: String,
@@ -50,6 +51,7 @@ const Product = model("Product", {
   unit: String,
   category: String,
   farmer: String,
+  description:String,
   img: String,
   badge: String,
   seller: String,
@@ -69,8 +71,13 @@ const Review = model("Review", {
   stars: Number,
   role: String,
 });
+const Rating = model("Rating", {
+  sku:Number, stars:Number, name:String, text:String, buyer:String,
+  purchaseKey:{type:String,unique:true},
+});
 const Order = model("Order", {
   buyer: String,
+  customer:String, events:[{status:String,at:Date}],
   items: Array,
   total: Number,
   address: String,
@@ -86,7 +93,7 @@ const Inquiry = model("Inquiry", {
   message: String,
   resolved: Boolean,
 });
-await Promise.all([User, Product, Order].map((m) => m.init()));
+await Promise.all([User, Product, Order, Rating].map((m) => m.init()));
 const Demo = model("Demo", { seeded: Boolean });
 if (!production && process.env.SEED_DEMO === "true") {
   await Demo.updateOne({}, { seeded: true }, { upsert: true });
@@ -162,6 +169,7 @@ app.get("/api/catalog", async (req, res) =>
     products: await Product.find(await availableProducts(User)).lean(),
     farmers: [...(await publicFarms(User)), ...(await Farmer.find())],
     reviews: await Review.find(),
+    ratings: await Rating.find().select("sku name stars text createdAt").sort("-createdAt"),
     delivered: await Order.countDocuments({ status: "Delivered" }),
     demo,
   }),
@@ -230,9 +238,49 @@ app.use("/api", async (req, res, next) => {
 app.get("/api/me", async (req, res) =>
   res.json({
     ...req.user.toObject(),
+    reviewed: await Rating.distinct("sku",{buyer:req.user.id}),
     orders: await Order.find({ buyer: req.user.id }).sort("-createdAt"),
   }),
 );
+app.post("/api/customer/profile",async(req,res)=>{
+  const {name,phone,addresses}=req.body;
+  function mobile(n){
+    check(typeof n==="string" && /^\d{10}$/.test(n),"Enter a 10-digit mobile number");
+    return n;
+  }
+  check(Array.isArray(addresses)&&addresses.length<=12,"Save up to 12 addresses");
+  const saved=addresses.map(a=>({
+    label:field(a?.label,1,40), address:field(a?.address,8,500), phone:mobile(a?.phone)
+  }));
+  await User.updateOne({_id:req.user.id},{$set:{
+    name:field(name),phone:phone===""?"":mobile(phone),addresses:saved
+  }});
+  res.sendStatus(204);
+});
+
+app.post("/api/customer/orders/:id/cancel",async(req,res)=>{
+  check(/^[a-f0-9]{24}$/i.test(req.params.id),"Invalid order");
+  const order=await Order.findOneAndUpdate(
+    {_id:req.params.id,buyer:req.user.id,status:"Placed"},
+    {$set:{status:"Cancelled"},$push:{events:{status:"Cancelled",at:new Date()}}}
+  );
+  check(order,"This order can no longer be cancelled",409);
+  await restoreStock(order.items);
+  res.sendStatus(204);
+});
+
+app.post("/api/customer/reviews",async(req,res)=>{
+  const {sku,stars,text}=req.body;
+  check(Number.isSafeInteger(sku)&&Number.isInteger(stars)&&stars>=1&&stars<=5,"Choose 1 to 5 stars");
+  const purchased=await Order.exists({buyer:req.user.id,status:"Delivered","items.sku":sku});
+  check(purchased,"Only delivered purchases can be reviewed",403);
+  await Rating.create({
+    purchaseKey:req.user.id+":"+sku,buyer:req.user.id,name:req.user.name.split(/\s+/)[0],
+    sku,stars,text:field(text,1,600),
+  });
+  res.sendStatus(201);
+});
+
 app.post("/api/basket", async (req, res) => {
   const { cart, wishlist } = req.body;
   check(
@@ -278,6 +326,7 @@ app.post("/api/orders", async (req, res) => {
       seller: product.seller,
       farmer: product.farmer,
       name: product.name,
+      unit: product.unit,
       price: product.price,
     });
   }
@@ -317,6 +366,8 @@ app.post("/api/orders", async (req, res) => {
       phone,
       buyer: req.user.id,
       status: "Placed",
+      customer:req.user.name,
+      events:[{status:"Placed",at:new Date()}],
     });
   } catch (error) {
     await restoreStock(reserved);
@@ -352,7 +403,7 @@ app.post("/api/admin/orders/:id", async (req, res) => {
   );
   const previous = await Order.findOneAndUpdate(
     { _id: req.params.id, status: { $nin: ["Cancelled", "Delivered"] } },
-    { status },
+    { $set:{status}, $push:{events:{status,at:new Date()}} },
   );
   check(previous, "Order already closed", 409);
   if (status === "Cancelled") await restoreStock(previous.items);

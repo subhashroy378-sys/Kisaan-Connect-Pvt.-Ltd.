@@ -65,6 +65,7 @@ export function inventoryRoutes({ Product, User, check, field }) {
     return {
       stock,
       name: field(name),
+      description:field(body.description??existing?.description??'',0,1200),
       price,
       unit: field(unit),
       category,

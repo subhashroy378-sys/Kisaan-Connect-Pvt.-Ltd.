@@ -135,6 +135,14 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   await call("auth/login", buyer);
   assert.equal((await call("me")).orders.length, 1);
   const loggedInBuyer = cookie;
+  const profile={name:"Updated Buyer",phone:values.phone,
+    addresses:[{label:"Home",address:values.address,phone:values.phone}]};
+  await call("customer/profile",{...profile,admin:true},204);
+  assert.equal((await call("me")).addresses[0].label,"Home");
+  await call("admin",null,403);
+  await call("customer/profile",{...profile,phone:"12"},400);
+  await call("customer/reviews",{sku:1,stars:5,text:"Early"},403);
+  await call("customer/orders/"+me.orders[0]._id+"/cancel",{},409);
   cookie = adminCookie;
   const manager = cookie;
   const farm = {
@@ -213,6 +221,24 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   }
 
   cookie = manager;
+  cookie=loggedInBuyer;
+  const review={sku:apple.id,stars:5,text:"Fresh harvest"};
+  await call("customer/reviews",review,201);
+  await call("customer/reviews",review,409);
+  const posted=(await call("catalog")).ratings.find(r=>r.sku===apple.id);
+  assert.equal(posted.text,review.text);
+  assert.equal(posted.buyer,undefined);
+  await call("basket",{cart:[{sku:apple.id,qty:1}],wishlist:[]},204);
+  const fresh=await call("orders",{...values,key:randomUUID(),total:60},201);
+  const cancelPath="customer/orders/"+fresh._id+"/cancel";
+  cookie=b;
+  await call(cancelPath,{},409);
+  cookie=loggedInBuyer;
+  await call(cancelPath,{},204);
+  await call(cancelPath,{},409);
+  const cancelled=(await call("me")).orders.find(o=>o._id===fresh._id);
+  assert.equal(cancelled.events.at(-1).status,"Cancelled");
+  cookie=manager;
   const farmPath = "admin/farms/" + apple.seller;
   await call(farmPath + "/edit", { ...farm, current:"Approved", name:"Valley Farm" }, 204);
   const listingForA = async () => (await call("catalog")).products.find(p => p.id === apple.id);

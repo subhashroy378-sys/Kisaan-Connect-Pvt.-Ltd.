@@ -55,6 +55,11 @@ function Editor({ product, action, cancel, busy, farm }) {
           />
         </label>
       ))}
+      <label style={{gridColumn:"1 / -1"}}>Product description
+        <textarea name="description" rows={3} maxLength={1200}
+          style={{display:"block",width:"100%",padding:12,font:"inherit",borderRadius:10}}
+          defaultValue={product.description || ""} placeholder="Variety, growing method and storage advice" />
+      </label>
       <PhotoField {...{ product, setUpload, setReading }} />
       <label>
         Category

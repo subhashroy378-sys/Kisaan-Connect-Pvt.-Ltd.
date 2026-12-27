@@ -30,7 +30,7 @@ The first run downloads MongoDB 8.0.12 on supported platforms. WiredTiger persis
 
 The GitHub Pages workflow is unchanged. It cannot host Express. Use a Node host and a same-origin HTTPS reverse proxy serving frontend/dist and forwarding /api to the backend on loopback. The production configuration assumes one trusted proxy and requires NODE_ENV=production, MONGODB_URI and SESSION_SECRET. Use a new database without demo records.
 
-This is a development build. Stock is deducted per item at checkout with rollback on ordinary errors. Multi-item orders are not crash-atomic on standalone MongoDB. There is no shipping integration, payment gateway, email verification, OTP or password recovery. Review records currently need database imports. Verify business details, imagery, marketing claims and contact links before going live. Test real devices and review authentication, backups and order concurrency before taking customer orders.
+This is a development build. Stock is deducted per item at checkout with rollback on ordinary errors. Multi-item orders are not crash-atomic on standalone MongoDB. There is no shipping integration, payment gateway, email verification, OTP or password recovery. Product reviews require a delivered purchase. Verify business details, imagery, marketing claims and contact links before going live. Test real devices and review authentication, backups and order concurrency before taking customer orders.
 
 ## Store management
 
@@ -52,3 +52,13 @@ To upgrade the previous MERN download, stop the app before copying files. Back u
 6. Admins manage delivery status for the whole order. Farmers see only their lines, quantities and totals. Earnings show the gross value of delivered items, without fees or payout processing. Use Refresh to see recent changes.
 
 For a local check, run `npm test`. It starts an isolated database and exercises approval, photo storage, ownership boundaries and two-farmer checkout.
+
+## Customer features
+
+Open your account to edit your name, optional mobile number and up to 12 delivery addresses. The first saved address is preselected at checkout. Choose another address for a one-off delivery. Select My wishlist to manage saved products. Click a product photo or name to see its description, farm and reviews.
+
+My Orders shows the current delivery stage and offers a PDF invoice for non-cancelled orders. The PDF is an image-based order record, not a GST invoice or proof of payment. Older orders may lack the customer name and prior status timestamps. Order updates shows recorded changes, with the latest known status for older purchases. The visible app checks for updates every 30 seconds. No email or SMS is sent.
+
+A buyer can cancel an entire order only while it is Placed. Tracked quantities return to stock. After delivery each product can be reviewed once per buyer. The first name and review are public.
+
+To upgrade from the farmer management version, stop both servers and back up your project, including backend/.env and backend/.data. Merge frontend and backend into the existing project. Keep the original database and settings. No dependency changes are required for this update. Run npm test and npm run build before starting npm run dev.

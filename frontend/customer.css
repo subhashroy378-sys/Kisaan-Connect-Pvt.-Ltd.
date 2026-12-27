@@ -1,0 +1,18 @@
+.buyer-box {
+  display:grid; gap:10px; min-width:0; grid-template-columns:minmax(0,1fr);
+  background:#f5faf2; color:#1a4d1a; padding:16px; border:1px solid #d8e6d2;
+  border-radius:16px; text-align:left; overflow-wrap:anywhere; font:inherit;
+}
+.buyer-box summary,button.buyer-box,.buyer-link {cursor:pointer}
+.buyer-box summary {font-weight:800;margin:8px 0}
+.buyer-box details form {margin-top:10px}
+.buyer-photo {width:100%;max-height:40dvh;object-fit:contain;border-radius:14px}
+.buyer-link {display:flex;gap:10px;align-items:center;background:none;border:0;color:inherit;font:inherit;text-align:left;font-weight:800;max-width:100%}
+.buyer-link img {width:56px;height:56px;object-fit:cover;border-radius:12px}
+.buyer-track {display:flex;gap:3px;list-style:none;padding:0}
+.buyer-track li {flex:1;min-width:0;text-align:center;border-top:5px solid #cad4c5;color:#565f54;padding-top:7px;font-size:clamp(10px,2.8vw,13px)}
+.buyer-track .reached {border-color:#287142;color:#16572b;font-weight:800}
+.modal.buyer-wide {max-width:660px}
+.modal-body label input,.modal-body label textarea,.modal-body label select {display:block;margin-top:5px}
+.product-img-wrap img[role=button] {cursor:zoom-in}
+.product-name.buyer-link:hover {text-decoration:underline}

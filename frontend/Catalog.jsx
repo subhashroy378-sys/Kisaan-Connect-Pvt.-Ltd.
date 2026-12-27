@@ -1,3 +1,4 @@
+import { Score } from "./Customer";
 import React, { useState } from "react";
 export const categories = ["vegetables", "fruits", "dairy", "grains", "spices"];
 export function Search({ add, data }) {
@@ -46,7 +47,7 @@ export function Search({ add, data }) {
     </div>
   );
 }
-export function Products({ data, add, wishlist, wish, farm, chooseFarm }) {
+export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) {
   const [category, set] = useState("all");
   const items = data.products.filter(
     (p) =>
@@ -104,7 +105,8 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm }) {
         {items.map((p) => (
           <article className="product-card" key={p.id}>
             <div className="product-img-wrap">
-              <img src={p.img} alt={p.name} loading="lazy" />
+              <img src={p.img} alt={p.name} loading="lazy" role="button" tabIndex={0}
+                onClick={()=>view(p.id)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();view(p.id);}}}/>
               <span className="product-badge-tag">{p.badge}</span>
               <button
                 className="product-wishlist"
@@ -117,7 +119,8 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm }) {
             </div>
             <div className="product-info">
               <div className="product-category">{p.category}</div>
-              <div className="product-name">{p.name}</div>
+              <button className="product-name buyer-link" onClick={()=>view(p.id)}>{p.name}</button>
+              <Score ratings={data.ratings} sku={p.id}/>
               <div className="product-farmer">👨‍🌾 {p.farmer}</div>
               {p.stock != null && (
                 <small>

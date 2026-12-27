@@ -81,6 +81,47 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   await start(second._id);
   const admin = await call("admin");
   assert.equal(admin.orders.length, 1);
+  const listing = {
+    name: "Mangoes",
+    farmer: "Example",
+    category: "fruits",
+    img: "https://example.com/fruit.jpg",
+    price: 60,
+    unit: "kg",
+    stock: 2,
+  };
+  const path = "admin/products";
+  await call(path, { ...listing, stock: -1 }, 400);
+  await call(path, listing, 201);
+  const product = async () =>
+    (await call("catalog")).products.find((p) => p.name === "Mangoes");
+  const p = await product(),
+    edit = path + "/" + p._id;
+  await call(edit, { ...p, price: 70 }, 204);
+  await call(edit, p, 409);
+  const updated = await product();
+  assert.equal(updated.price, 70);
+  const basket = { cart: [{ sku: p.id, qty: 2 }], wishlist: [p.id] };
+  await call("basket", basket, 204);
+  const placed = await call(
+    "orders",
+    { ...values, key: randomUUID(), total: 140 },
+    201,
+  );
+  assert.equal((await product()).stock, 0);
+  await call(edit, updated, 409);
+  await call("basket", basket, 204);
+  await call("orders", { ...values, key: randomUUID(), total: 140 }, 409);
+  const cancel = "admin/orders/" + placed._id;
+  await call(cancel, { status: "Cancelled" }, 204);
+  await call(cancel, { status: "Cancelled" }, 409);
+  assert.equal((await product()).stock, 2);
+  await call(edit + "/delete", await product(), 204);
+  assert.equal(await product(), undefined);
+  const history = await call("me");
+  assert.equal(history.cart.length, 0);
+  assert.equal(history.wishlist.length, 0);
+  assert.equal(history.orders[0].items[0].price, 70);
   await call("admin/orders/" + admin.orders[0]._id, { status: "Packed" }, 204);
   cookie = first;
   const me = await call("me");

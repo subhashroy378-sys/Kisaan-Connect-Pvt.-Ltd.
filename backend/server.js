@@ -1,3 +1,4 @@
+import { inventoryRoutes } from "./inventory.js";
 import "dotenv/config";
 import express from "express";
 import session from "express-session";
@@ -43,6 +44,8 @@ const Product = model("Product", {
   farmer: String,
   img: String,
   badge: String,
+  stock: Number,
+  archived: Boolean,
 });
 const Farmer = model("Farmer", {
   name: String,
@@ -141,7 +144,7 @@ function emailOf(value) {
 }
 app.get("/api/catalog", async (req, res) =>
   res.json({
-    products: await Product.find().lean(),
+    products: await Product.find({ archived: { $ne: true } }).lean(),
     farmers: await Farmer.find(),
     reviews: await Review.find(),
     delivered: await Order.countDocuments({ status: "Delivered" }),
@@ -214,7 +217,7 @@ app.post("/api/basket", async (req, res) => {
       cart.length <= 200 &&
       wishlist.length <= 200,
   );
-  const valid = await Product.distinct("id");
+  const valid = await Product.distinct("id", { archived: { $ne: true } });
   check(
     cart.every(
       (i) =>
@@ -241,9 +244,15 @@ app.post("/api/orders", async (req, res) => {
   );
   const items = [];
   for (const { sku, qty } of req.user.cart) {
-    const product = await Product.findOne({ id: sku });
+    const product = await Product.findOne({ id: sku, archived: { $ne: true } });
     check(product, "Product unavailable");
-    items.push({ sku, qty, name: product.name, price: product.price });
+    items.push({
+      sku,
+      qty,
+      tracked: product.stock != null,
+      name: product.name,
+      price: product.price,
+    });
   }
   check(
     items.length &&
@@ -251,15 +260,41 @@ app.post("/api/orders", async (req, res) => {
     "Cart changed. Refresh and review your order.",
     409,
   );
-  const order = await Order.create({
-    key,
-    items,
-    total,
-    address,
-    phone,
-    buyer: req.user.id,
-    status: "Placed",
-  });
+  // Standalone MongoDB supports atomic per-product updates. Undo earlier
+  // deductions if a later item sells out or the order insert fails.
+  const reserved = [];
+  let order;
+  try {
+    for (const item of items.filter((i) => i.tracked)) {
+      const result = await Product.updateOne(
+        {
+          id: item.sku,
+          archived: { $ne: true },
+          price: item.price,
+          stock: { $gte: item.qty },
+        },
+        { $inc: { stock: -item.qty } },
+      );
+      check(
+        result.modifiedCount,
+        "Price or stock changed. Refresh your cart.",
+        409,
+      );
+      reserved.push(item);
+    }
+    order = await Order.create({
+      key,
+      items,
+      total,
+      address,
+      phone,
+      buyer: req.user.id,
+      status: "Placed",
+    });
+  } catch (error) {
+    await restoreStock(reserved);
+    throw error;
+  }
   await User.updateOne({ _id: req.user.id }, { cart: [] });
   res.status(201).json(order);
 });
@@ -274,48 +309,38 @@ app.get("/api/admin", async (req, res) =>
     customers: await User.countDocuments(),
   }),
 );
+async function restoreStock(items) {
+  for (const item of items.filter((i) => i.tracked))
+    await Product.updateOne({ id: item.sku }, { $inc: { stock: item.qty } });
+}
 app.post("/api/admin/orders/:id", async (req, res) => {
   const { status } = req.body;
   check(
     ["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].includes(status),
   );
-  await Order.findByIdAndUpdate(req.params.id, { status });
+  const previous = await Order.findOneAndUpdate(
+    { _id: req.params.id, status: { $nin: ["Cancelled", "Delivered"] } },
+    { status },
+  );
+  check(previous, "Order already closed", 409);
+  if (status === "Cancelled") await restoreStock(previous.items);
   res.sendStatus(204);
 });
 app.post("/api/admin/queries/:id", async (req, res) => {
   await Inquiry.findByIdAndUpdate(req.params.id, { resolved: true });
   res.sendStatus(204);
 });
-app.post("/api/admin/products", async (req, res) => {
-  const { name, price, unit, category, farmer, img } = req.body;
-  check(
-    Number.isSafeInteger(price) &&
-      price > 0 &&
-      price <= 100000 &&
-      ["vegetables", "fruits", "dairy", "grains", "spices"].includes(
-        category,
-      ) &&
-      /^https:\/\//.test(field(img, 1, 1000)),
-  );
-  await Product.create({
-    id: Date.now(),
-    name: field(name),
-    price,
-    unit: field(unit),
-    category,
-    farmer: field(farmer),
-    img,
-    badge: "Fresh",
-  });
-  res.sendStatus(201);
-});
+app.use(
+  "/api/admin/products",
+  inventoryRoutes({ Product, User, field, check }),
+);
 app.use((err, req, res, next) => {
   const status = err.code === 11000 ? 409 : err.status || 500;
   if (status === 500) console.error(err.message);
   res
     .status(status)
     .send(
-      status === 409
+      err.code === 11000
         ? "Already submitted or data changed"
         : status >= 500
           ? "Server error"

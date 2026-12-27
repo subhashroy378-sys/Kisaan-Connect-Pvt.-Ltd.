@@ -30,4 +30,14 @@ The first run downloads MongoDB 8.0.12 on supported platforms. WiredTiger persis
 
 The GitHub Pages workflow is unchanged. It cannot host Express. Use a Node host and a same-origin HTTPS reverse proxy serving frontend/dist and forwarding /api to the backend on loopback. The production configuration assumes one trusted proxy and requires NODE_ENV=production, MONGODB_URI and SESSION_SECRET. Use a new database without demo records.
 
-This is a development build. It has no stock reservations, shipping integration, payment gateway, email verification, OTP or password recovery. Farmer and review records currently need database imports. Verify business details, imagery, marketing claims and contact links before going live. Test real devices and review authentication, backups and order concurrency before taking customer orders.
+This is a development build. Stock is deducted per item at checkout with rollback on ordinary errors. Multi-item orders are not crash-atomic on standalone MongoDB. There is no shipping integration, payment gateway, email verification, OTP or password recovery. Farmer and review records currently need database imports. Verify business details, imagery, marketing claims and contact links before going live. Test real devices and review authentication, backups and order concurrency before taking customer orders.
+
+## Store management
+
+Open your account and choose Admin dashboard. The overview totals delivered orders only, including any test orders you marked delivered. This is order value, not verified payments. Refresh to read recent changes. The sidebar becomes a compact menu on phones.
+
+Under Products, edit an existing listing and enter the current quantity available to sell. Older items stay untracked and can still be ordered until you do this. One stock unit is one sale unit, for example a 250 g pack. New products require an integer stock count. Five or fewer triggers the stock watch. Zero disables purchases. Cart additions do not reserve inventory. Checkout deducts stock, cancellation restores tracked items once, and delivered or cancelled orders are final.
+
+Deleting a product archives it, clears it from saved baskets, and keeps the historical prices and quantities on orders. A stale edit is rejected if the item changed after you opened it.
+
+To upgrade the previous MERN download, stop the app before copying files. Back up the entire project including backend/.data and backend/.env. Merge the update archive into the same folder as package.json. Do not replace the backend directory itself. No dependencies changed. Restart with npm run dev.

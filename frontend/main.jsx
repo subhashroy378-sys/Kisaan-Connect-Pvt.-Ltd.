@@ -1,7 +1,7 @@
+import Dashboard from "./Dashboard";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import Store from "./Store";
-import { categories } from "./Catalog";
 import { startMotion } from "./motion";
 import "./style.css";
 import "./responsive.css";
@@ -36,7 +36,9 @@ function App({ initial, account }) {
     [busy, setBusy] = useState(false),
     [admin, setAdmin] = useState(null);
   const [orderKey, setKey] = useState("");
-  const { cart, wishlist } = basket;
+  const available = new Set(data.products.map((p) => p.id));
+  const cart = basket.cart.filter((i) => available.has(i.sku)),
+    wishlist = basket.wishlist.filter((id) => available.has(id));
   const items = cart
     .map((i) => ({ ...data.products.find((p) => p.id === i.sku), ...i }))
     .filter((i) => i.name);
@@ -87,6 +89,9 @@ function App({ initial, account }) {
   }
   function add(sku, delta = 1) {
     const qty = (cart.find((i) => i.sku === sku)?.qty || 0) + delta;
+    const stock = data.products.find((p) => p.id === sku)?.stock;
+    if (delta > 0 && stock != null && qty > stock)
+      return notify("Only " + stock + " available");
     if (qty > 99) return notify("Maximum 99 units");
     const next = cart.filter((i) => i.sku !== sku);
     if (qty > 0) next.push({ sku, qty });
@@ -131,7 +136,9 @@ function App({ initial, account }) {
   }
   async function manage(path, body) {
     if (path) await api("admin/" + path, body);
-    setAdmin(await api("admin"));
+    const [stats, catalog] = await Promise.all([api("admin"), api("catalog")]);
+    setAdmin(stats);
+    setData(catalog);
     open("admin");
   }
   function checkout(e) {
@@ -141,6 +148,9 @@ function App({ initial, account }) {
       const order = await api("orders", { ...values, total, key: orderKey });
       setUser({ ...user, orders: [order, ...user.orders] });
       setBasket({ cart: [], wishlist });
+      api("catalog")
+        .then(setData)
+        .catch(() => notify("Refresh for current stock"));
       open("orders");
       notify("Order placed · Pay on delivery");
     });
@@ -213,7 +223,19 @@ function App({ initial, account }) {
           </div>
         </>
       )}
-      {panel && panel !== "cart" && (
+      {panel === "admin" && (
+        <Dashboard
+          {...{ admin, data, busy, Order }}
+          close={() => open("")}
+          action={(path, body, done) =>
+            run(async () => {
+              await manage(path, body);
+              done?.();
+            })
+          }
+        />
+      )}
+      {panel && panel !== "admin" && panel !== "cart" && (
         <div
           className="modal-overlay open"
           onClick={(e) => {
@@ -337,76 +359,6 @@ function App({ initial, account }) {
                   </button>
                 </>
               )}
-              {panel === "admin" && (
-                <>
-                  <p>{admin.customers} accounts</p>
-                  <details>
-                    <summary>Add product</summary>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const form = e.currentTarget,
-                          v = fields(form);
-                        run(async () => {
-                          await manage("products", {
-                            ...v,
-                            price: Number(v.price),
-                          });
-                          setData(await api("catalog"));
-                          form.reset();
-                          notify("Product added");
-                        });
-                      }}
-                    >
-                      {["name", "unit", "price", "farmer", "img"].map((k) => (
-                        <input
-                          key={k}
-                          name={k}
-                          placeholder={k === "img" ? "HTTPS image URL" : k}
-                          required
-                        />
-                      ))}
-                      <select name="category">
-                        {categories.map((c) => (
-                          <option key={c}>{c}</option>
-                        ))}
-                      </select>
-                      <button className="form-btn">Add product</button>
-                    </form>
-                  </details>
-                  <h3>Enquiries</h3>
-                  {admin.queries.map((q) => (
-                    <div className="order-card" key={q._id}>
-                      {q.name} · {q.email} · {q.phone}
-                      <p>
-                        {q.subject} {q.message}
-                      </p>
-                      {q.resolved ? (
-                        "Resolved"
-                      ) : (
-                        <button
-                          className="filter-tab"
-                          onClick={() =>
-                            run(() => manage("queries/" + q._id, {}))
-                          }
-                        >
-                          Resolve
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                  <h3>Orders</h3>
-                  {admin.orders.map((o) => (
-                    <Order
-                      key={o._id}
-                      order={o}
-                      update={(status) =>
-                        run(() => manage("orders/" + o._id, { status }))
-                      }
-                    />
-                  ))}
-                </>
-              )}
             </div>
           </div>
         </div>
@@ -433,7 +385,12 @@ function Order({ order: o, update }) {
         {o.address} · {o.phone}
       </p>
       {update && (
-        <select value={o.status} onChange={(e) => update(e.target.value)}>
+        <select
+          aria-label="Order status"
+          disabled={["Delivered", "Cancelled"].includes(o.status)}
+          value={o.status}
+          onChange={(e) => update(e.target.value)}
+        >
           {["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].map(
             (s) => (
               <option key={s}>{s}</option>

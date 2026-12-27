@@ -30,12 +30,14 @@ export function Search({ add, data }) {
                 <button
                   key={p.id}
                   className="search-item"
+                  disabled={p.stock === 0}
                   onClick={() => {
                     add(p.id);
                     set("");
                   }}
                 >
-                  {p.name} · ₹{p.price}/{p.unit} +
+                  {p.name} · ₹{p.price}/{p.unit}{" "}
+                  {p.stock === 0 ? "Sold out" : "+"}
                 </button>
               ))
             : "No results found"}
@@ -99,8 +101,12 @@ export function Products({ data, add, wishlist, wish }) {
                   <span className="product-price">₹{p.price}</span>
                   <span className="product-unit"> / {p.unit}</span>
                 </div>
-                <button className="add-cart-btn" onClick={() => add(p.id)}>
-                  + Add
+                <button
+                  disabled={p.stock === 0}
+                  className="add-cart-btn"
+                  onClick={() => add(p.id)}
+                >
+                  {p.stock === 0 ? "Sold out" : "+ Add"}
                 </button>
               </div>
             </div>

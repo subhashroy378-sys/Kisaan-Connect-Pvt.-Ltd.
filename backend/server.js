@@ -1,0 +1,334 @@
+import "dotenv/config";
+import express from "express";
+import session from "express-session";
+import MongoStore from "connect-mongo";
+import mongoose from "mongoose";
+import bcrypt from "bcryptjs";
+import { rateLimit } from "express-rate-limit";
+import { randomBytes } from "node:crypto";
+import fs from "node:fs";
+import sample from "./sample.js";
+
+const production = process.env.NODE_ENV === "production";
+let uri = process.env.MONGODB_URI;
+let local;
+if (production && (!uri || !process.env.SESSION_SECRET))
+  throw Error("Set MONGODB_URI and SESSION_SECRET");
+if (!uri) {
+  const { MongoMemoryServer } = await import("mongodb-memory-server-core");
+  fs.mkdirSync(".data", { recursive: true });
+  local = await MongoMemoryServer.create({
+    binary: { version: "8.0.12" },
+    instance: { dbPath: process.cwd() + "/.data", storageEngine: "wiredTiger" },
+  });
+  uri = local.getUri("kisaan");
+}
+await mongoose.connect(uri);
+const model = (name, fields) =>
+  mongoose.model(name, new mongoose.Schema(fields, { timestamps: true }));
+const User = model("User", {
+  email: { type: String, unique: true },
+  name: String,
+  password: String,
+  admin: Boolean,
+  cart: [{ sku: Number, qty: Number }],
+  wishlist: [Number],
+});
+const Product = model("Product", {
+  id: { type: Number, unique: true },
+  name: String,
+  price: Number,
+  unit: String,
+  category: String,
+  farmer: String,
+  img: String,
+  badge: String,
+});
+const Farmer = model("Farmer", {
+  name: String,
+  loc: String,
+  emoji: String,
+  tags: [String],
+});
+const Review = model("Review", {
+  name: String,
+  text: String,
+  stars: Number,
+  role: String,
+});
+const Order = model("Order", {
+  buyer: String,
+  items: Array,
+  total: Number,
+  address: String,
+  phone: String,
+  status: String,
+  key: { type: String, unique: true },
+});
+const Inquiry = model("Inquiry", {
+  name: String,
+  email: String,
+  phone: String,
+  subject: String,
+  message: String,
+  resolved: Boolean,
+});
+await Promise.all([User, Product, Order].map((m) => m.init()));
+const Demo = model("Demo", { seeded: Boolean });
+if (!production && process.env.SEED_DEMO === "true") {
+  await Demo.updateOne({}, { seeded: true }, { upsert: true });
+  for (const [m, rows] of [
+    [Product, sample.products],
+    [Farmer, sample.farmers],
+    [Review, sample.reviews],
+  ])
+    if (!(await m.exists({}))) await m.insertMany(rows);
+}
+const demo = Boolean(await Demo.exists({ seeded: true }));
+if (production && demo)
+  throw Error("Use a separate database without demo data");
+if (process.env.PROMOTE_USER_ID) {
+  const result = await User.updateOne(
+    { _id: process.env.PROMOTE_USER_ID },
+    { admin: true },
+  );
+  if (!result.matchedCount) throw Error("Unknown account ID");
+}
+const app = express();
+if (production) app.set("trust proxy", 1);
+app.use(express.json({ limit: "32kb" }));
+app.use((req, res, next) => {
+  if (
+    req.method === "POST" &&
+    (!req.is("application/json") ||
+      req.headers["sec-fetch-site"] === "cross-site")
+  )
+    return res.sendStatus(403);
+  res.set("Cache-Control", "no-store");
+  next();
+});
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || randomBytes(32).toString("hex"),
+    store: MongoStore.create({ client: mongoose.connection.getClient() }),
+    saveUninitialized: false,
+    resave: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: production,
+      maxAge: 604800000,
+    },
+  }),
+);
+const limited = rateLimit({ windowMs: 60000, limit: 20 });
+function check(ok, message = "Invalid request", status = 400) {
+  if (!ok) throw Object.assign(Error(message), { status });
+}
+function field(value, min = 1, max = 120) {
+  check(
+    typeof value === "string" &&
+      value.trim().length >= min &&
+      value.length <= max,
+    "Check the form fields",
+  );
+  return value.trim();
+}
+function emailOf(value) {
+  const email = field(value).toLowerCase();
+  check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), "Enter a valid email");
+  return email;
+}
+app.get("/api/catalog", async (req, res) =>
+  res.json({
+    products: await Product.find().lean(),
+    farmers: await Farmer.find(),
+    reviews: await Review.find(),
+    delivered: await Order.countDocuments({ status: "Delivered" }),
+    demo,
+  }),
+);
+app.post("/api/auth/:mode", limited, async (req, res) => {
+  const { name, password, email: input } = req.body;
+  const email = emailOf(input);
+  check(
+    typeof password === "string" &&
+      password.length >= 8 &&
+      Buffer.byteLength(password) <= 72,
+    "Password must be at least 8 characters and at most 72 bytes",
+  );
+  let user;
+  if (req.params.mode === "signup")
+    user = await User.create({
+      email,
+      name: field(name),
+      password: await bcrypt.hash(password, 12),
+    });
+  else {
+    user = await User.findOne({ email });
+    check(
+      user && (await bcrypt.compare(password, user.password)),
+      "Invalid login",
+      401,
+    );
+  }
+  req.session.regenerate((err) => {
+    if (err) return res.sendStatus(500);
+    req.session.uid = user.id;
+    res.json({ ok: true });
+  });
+});
+app.post("/api/logout", (req, res) =>
+  req.session.destroy((err) => res.sendStatus(err ? 500 : 204)),
+);
+app.post("/api/contact", limited, async (req, res) => {
+  const { cName, cEmail, cPhone, cSubject, cMsg } = req.body;
+  await Inquiry.create({
+    name: field(cName),
+    email: emailOf(cEmail),
+    phone: field(cPhone || "", 0),
+    subject: field(cSubject || "", 0),
+    message: field(cMsg, 1, 3000),
+  });
+  res.sendStatus(201);
+});
+app.use("/api", async (req, res, next) => {
+  req.user =
+    req.session.uid &&
+    (await User.findById(req.session.uid).select("-password"));
+  if (!req.user && req.path === "/me") return res.json(null);
+  check(req.user, "Please sign in", 401);
+  next();
+});
+app.get("/api/me", async (req, res) =>
+  res.json({
+    ...req.user.toObject(),
+    orders: await Order.find({ buyer: req.user.id }).sort("-createdAt"),
+  }),
+);
+app.post("/api/basket", async (req, res) => {
+  const { cart, wishlist } = req.body;
+  check(
+    Array.isArray(cart) &&
+      Array.isArray(wishlist) &&
+      cart.length <= 200 &&
+      wishlist.length <= 200,
+  );
+  const valid = await Product.distinct("id");
+  check(
+    cart.every(
+      (i) =>
+        valid.includes(i?.sku) &&
+        Number.isInteger(i.qty) &&
+        i.qty > 0 &&
+        i.qty <= 99,
+    ) && wishlist.every((id) => valid.includes(id)),
+  );
+  check(new Set(cart.map((i) => i.sku)).size === cart.length);
+  await User.updateOne(
+    { _id: req.user.id },
+    { cart: cart.map(({ sku, qty }) => ({ sku, qty })), wishlist },
+  );
+  res.sendStatus(204);
+});
+app.post("/api/orders", async (req, res) => {
+  const { key, total } = req.body;
+  const address = field(req.body.address, 8, 500),
+    phone = field(req.body.phone);
+  check(
+    /^\d{10}$/.test(phone) && /^[a-f0-9-]{36}$/.test(field(key)),
+    "Check your phone number",
+  );
+  const items = [];
+  for (const { sku, qty } of req.user.cart) {
+    const product = await Product.findOne({ id: sku });
+    check(product, "Product unavailable");
+    items.push({ sku, qty, name: product.name, price: product.price });
+  }
+  check(
+    items.length &&
+      items.reduce((sum, i) => sum + i.price * i.qty, 0) === total,
+    "Cart changed. Refresh and review your order.",
+    409,
+  );
+  const order = await Order.create({
+    key,
+    items,
+    total,
+    address,
+    phone,
+    buyer: req.user.id,
+    status: "Placed",
+  });
+  await User.updateOne({ _id: req.user.id }, { cart: [] });
+  res.status(201).json(order);
+});
+app.use("/api/admin", (req, res, next) => {
+  check(req.user.admin, "Admin access required", 403);
+  next();
+});
+app.get("/api/admin", async (req, res) =>
+  res.json({
+    orders: await Order.find().sort("-createdAt"),
+    queries: await Inquiry.find().sort("-createdAt"),
+    customers: await User.countDocuments(),
+  }),
+);
+app.post("/api/admin/orders/:id", async (req, res) => {
+  const { status } = req.body;
+  check(
+    ["Placed", "Packed", "Shipped", "Delivered", "Cancelled"].includes(status),
+  );
+  await Order.findByIdAndUpdate(req.params.id, { status });
+  res.sendStatus(204);
+});
+app.post("/api/admin/queries/:id", async (req, res) => {
+  await Inquiry.findByIdAndUpdate(req.params.id, { resolved: true });
+  res.sendStatus(204);
+});
+app.post("/api/admin/products", async (req, res) => {
+  const { name, price, unit, category, farmer, img } = req.body;
+  check(
+    Number.isSafeInteger(price) &&
+      price > 0 &&
+      price <= 100000 &&
+      ["vegetables", "fruits", "dairy", "grains", "spices"].includes(
+        category,
+      ) &&
+      /^https:\/\//.test(field(img, 1, 1000)),
+  );
+  await Product.create({
+    id: Date.now(),
+    name: field(name),
+    price,
+    unit: field(unit),
+    category,
+    farmer: field(farmer),
+    img,
+    badge: "Fresh",
+  });
+  res.sendStatus(201);
+});
+app.use((err, req, res, next) => {
+  const status = err.code === 11000 ? 409 : err.status || 500;
+  if (status === 500) console.error(err.message);
+  res
+    .status(status)
+    .send(
+      status === 409
+        ? "Already submitted or data changed"
+        : status >= 500
+          ? "Server error"
+          : err.message,
+    );
+});
+const server = app.listen(process.env.PORT || 5000, "127.0.0.1", () =>
+  console.log("API ready"),
+);
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.once(signal, async () => {
+    server.close();
+    await mongoose.disconnect();
+    await local?.stop({ doCleanup: false });
+    process.exit();
+  });

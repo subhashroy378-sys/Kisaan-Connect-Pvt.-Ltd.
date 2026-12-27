@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { MongoMemoryServer } from "mongodb-memory-server-core";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -11,17 +12,30 @@ import { fileURLToPath } from "node:url";
 
 test("buyer isolation, checkout, persistence and admin", async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "kisaan-"));
+  // Windows can terminate a child without running its SIGTERM handler.
+  // Keep the isolated database alive while restarting just the API.
+  let database;
   let server;
   async function stop() {
     if (server && server.exitCode === null && !server.signalCode) {
+      const exited = once(server, "exit");
       server.kill();
-      await once(server, "exit");
+      await exited;
     }
   }
   t.after(async () => {
-    await stop();
-    rmSync(cwd, { recursive: true, force: true });
+    try {
+      await stop();
+    } finally {
+      await database?.stop();
+      rmSync(cwd, { recursive: true, force: true, maxRetries: 5 });
+    }
   });
+  database = await MongoMemoryServer.create({
+    binary: { version: "8.0.12" },
+    instance: { storageEngine: "wiredTiger" },
+  });
+  const testUri = database.getUri("kisaan_test");
   async function start(admin = "") {
     server = spawn(
       process.execPath,
@@ -31,7 +45,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
         env: {
           ...process.env,
           NODE_ENV: "test",
-          MONGODB_URI: "",
+          MONGODB_URI: testUri,
           SESSION_SECRET: "only-used-in-integration-test",
           SEED_DEMO: "true",
           PORT: "15085",
@@ -81,6 +95,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   await stop();
   await start(second._id);
   const admin = await call("admin");
+  assert.equal((await call("me"))._id, second._id, "Test account survived the API restart");
   const adminCookie = cookie;
   assert.equal(admin.orders.length, 1);
   const listing = {

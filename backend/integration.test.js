@@ -83,6 +83,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   const values = {
     phone: "9999999999",
     address: "Example 123",
+    lines: [{sku:1,qty:2,price:45}],
     key: randomUUID(),
   };
   await call("orders", { ...values, total: 1 }, 409);
@@ -120,15 +121,18 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   assert.equal(updated.price, 70);
   const basket = { cart: [{ sku: p.id, qty: 2 }], wishlist: [p.id] };
   await call("basket", basket, 204);
+  // A matching total alone cannot identify the basket reviewed in another tab.
+  await call("orders", {...values, total:140, lines:[{sku:p.id,qty:1,price:140}]},409);
+  assert.equal((await product()).stock, 2);
   const placed = await call(
     "orders",
-    { ...values, key: randomUUID(), total: 140 },
+    { ...values, key: randomUUID(), total: 140, lines:[{sku:p.id,qty:2,price:70}] },
     201,
   );
   assert.equal((await product()).stock, 0);
   await call(edit, updated, 409);
   await call("basket", basket, 204);
-  await call("orders", { ...values, key: randomUUID(), total: 140 }, 409);
+  await call("orders", { ...values, key: randomUUID(), total: 140, lines:[{sku:p.id,qty:2,price:70}] }, 409);
   const cancel = "admin/orders/" + placed._id;
   await call(cancel, { status: "Cancelled" }, 204);
   await call(cancel, { status: "Cancelled" }, 409);
@@ -217,7 +221,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   );
   const mixed = await call(
     "orders",
-    { ...values, key: randomUUID(), total: 180 },
+    { ...values, key: randomUUID(), total: 180, lines:[{sku:apple.id,qty:1,price:60},{sku:guava.id,qty:2,price:60}] },
     201,
   );
   cookie = manager;
@@ -244,7 +248,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   assert.equal(posted.text,review.text);
   assert.equal(posted.buyer,undefined);
   await call("basket",{cart:[{sku:apple.id,qty:1}],wishlist:[]},204);
-  const fresh=await call("orders",{...values,key:randomUUID(),total:60},201);
+  const fresh=await call("orders",{...values,key:randomUUID(),total:60,lines:[{sku:apple.id,qty:1,price:60}]},201);
   const cancelPath="customer/orders/"+fresh._id+"/cancel";
   cookie=b;
   await call(cancelPath,{},409);

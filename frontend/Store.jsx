@@ -286,7 +286,7 @@ export default function Store(props) {
             Indian farmers.
           </p>
         </div>
-        <Products key={farm} {...props} farm={farm} chooseFarm={chooseFarm} />
+        <Products {...props} farm={farm} chooseFarm={chooseFarm} />
       </section>{" "}
       <section id="farmers">
         <div className="center">

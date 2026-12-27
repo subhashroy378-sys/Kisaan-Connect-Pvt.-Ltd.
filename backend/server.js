@@ -297,7 +297,7 @@ app.post("/api/basket", async (req, res) => {
   res.sendStatus(204);
 });
 app.post("/api/orders", async (req, res) => {
-  const { key, total } = req.body;
+  const { key, total, lines } = req.body;
   const address = field(req.body.address, 8, 500),
     phone = field(req.body.phone);
   check(
@@ -321,7 +321,12 @@ app.post("/api/orders", async (req, res) => {
     });
   }
   check(
-    items.length &&
+    Array.isArray(lines) && lines.length === items.length &&
+      items.every(({sku, qty, price}, index) => {
+        const line = lines[index];
+        return line?.sku === sku && line.qty === qty && line.price === price;
+      }) &&
+      items.length &&
       items.reduce((sum, i) => sum + i.price * i.qty, 0) === total,
     "Cart changed. Refresh and review your order.",
     409,

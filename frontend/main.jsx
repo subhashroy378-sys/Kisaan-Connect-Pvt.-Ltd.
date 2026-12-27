@@ -20,7 +20,7 @@ async function api(path, body) {
         }
       : {},
   );
-  if (!res.ok) throw Error((await res.text()).slice(0, 150));
+  if (!res.ok) throw Object.assign(Error((await res.text()).slice(0, 150)), {status:res.status});
   return res.headers.get("content-type")?.includes("json") ? res.json() : null;
 }
 const fields = (form) => Object.fromEntries(new FormData(form));
@@ -49,6 +49,35 @@ function App({ initial, account, options }) {
     .map((i) => ({ ...data.products.find((p) => p.id === i.sku), ...i }))
     .filter((i) => i.name);
   const total = items.reduce((s, i) => s + i.qty * i.price, 0);
+  const shortage = items.some(i => i.stock != null && i.qty > i.stock);
+  const [stockNote, setStockNote] = useState("");
+  useEffect(() => {
+    if (panel !== "cart") return;
+    let active = true, checking = false;
+    async function refresh() {
+      if (checking || document.hidden) return;
+      checking = true;
+      try {
+        const current = await api("catalog");
+        if (active) {
+          setData(current);
+          setStockNote("");
+        }
+      } catch {
+        if (active) setStockNote("Stock check failed. Reconnect and reopen your cart.");
+      } finally {
+        checking = false;
+      }
+    }
+    refresh();
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [panel]);
   function notify(text) {
     clearTimeout(timer);
     say(text);
@@ -181,7 +210,17 @@ function App({ initial, account, options }) {
     e.preventDefault();
     const values = fields(e.currentTarget);
     run(async () => {
-      const order = await api("orders", { ...values, total, key: orderKey });
+      const lines = items.map(({ sku, qty, price }) => ({ sku, qty, price }));
+      let order;
+      try {
+        order = await api("orders", { ...values, lines, total, key: orderKey });
+      } catch (error) {
+        if (error.status === 409) {
+          setBasket(await api("me"));
+          open("cart");
+        }
+        throw error;
+      }
       setUser({ ...user, orders: [order, ...user.orders] });
       setBasket({ cart: [], wishlist });
       api("catalog")
@@ -222,22 +261,32 @@ function App({ initial, account, options }) {
             </div>
             <div className="cart-items">
               {!items.length && "Your cart is empty"}
+              {cart.length < basket.cart.length && <p role="status">Unavailable products were excluded from checkout.</p>}
               {items.map((i) => (
                 <div key={i.sku} className="cart-item">
                   <img className="cart-item-img" src={i.img} alt="" />
                   <div className="cart-item-info">
-                    {i.name}
+                    <div className="cart-item-name">{i.name}</div>
+                    <small>₹{i.price}/{i.unit}</small>
+                    {i.stock != null && i.qty > i.stock &&
+                      <div className="market-warning">{i.stock ? "Only " + i.stock + " left" : "Sold out"}</div>}
                     <div className="cart-item-price">₹{i.qty * i.price}</div>
+                    <button className="market-action" disabled={busy} onClick={() => add(i.sku, -i.qty)}>Remove</button>
+                    <button className="market-action" disabled={busy} onClick={() => save({
+                      cart: cart.filter(row => row.sku !== i.sku),
+                      wishlist: [...new Set([...wishlist, i.sku])]
+                    }, "Moved to wishlist")}>Save for later</button>
                   </div>
                   <div className="qty-control">
                     <button
-                      className="qty-btn minus"
+                      className="qty-btn minus" disabled={busy} aria-label={"Decrease " + i.name}
                       onClick={() => add(i.sku, -1)}
                     >
                       −
                     </button>
                     {i.qty}
-                    <button className="qty-btn" onClick={() => add(i.sku)}>
+                    <button className="qty-btn" aria-label={"Increase " + i.name}
+                      disabled={busy || i.qty >= (i.stock ?? 99) || i.qty >= 99} onClick={() => add(i.sku)}>
                       +
                     </button>
                   </div>
@@ -245,9 +294,10 @@ function App({ initial, account, options }) {
               ))}
             </div>
             <div className="cart-footer">
+              {(stockNote || shortage) && <p role="alert" className="market-warning">{stockNote || "Reduce the quantity or remove sold-out items."}</p>}
               <div className="cart-total-row">Total ₹{total}</div>
               <button
-                disabled={!total || busy}
+                disabled={!total || busy || shortage || !!stockNote}
                 className="checkout-btn"
                 onClick={() => {
                   setKey(crypto.randomUUID());
@@ -389,10 +439,11 @@ function App({ initial, account, options }) {
               )}
               {panel === "checkout" && (
                 <form onSubmit={checkout}>
+                  <button type="button" className="market-action" onClick={() => open("cart")} disabled={busy}>← Edit cart</button>
                   <Delivery user={user}/>
                   {items.map((i) => (
                     <p key={i.sku}>
-                      {i.name} × {i.qty} {i.farmer && " · " + i.farmer} · ₹
+                      {i.name} × {i.qty} {i.unit} {i.farmer && " · " + i.farmer} · ₹
                       {i.qty * i.price}
                     </p>
                   ))}
@@ -435,7 +486,7 @@ function Order({ order: o, update }) {
       <p>{new Date(o.createdAt).toLocaleDateString()} · Cash on delivery</p>
       {o.items.map((i) => (
         <p key={i.sku}>
-          {i.name} × {i.qty} {i.farmer && " · " + i.farmer}
+          {i.name} × {i.qty} {i.unit} {i.farmer && " · " + i.farmer}
         </p>
       ))}
       <p>{o.address && o.address + " · " + o.phone}</p>

@@ -6,7 +6,7 @@ export function Search({ add, data }) {
   const matches = data.products
     .filter((p) =>
       [p.name, p.category, p.farmer].some((v) =>
-        v.toLowerCase().includes(q.trim().toLowerCase()),
+        String(v ?? "").toLowerCase().includes(q.trim().toLowerCase()),
       ),
     )
     .slice(0, 7);
@@ -49,15 +49,36 @@ export function Search({ add, data }) {
 }
 export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) {
   const [category, set] = useState("all");
-  const items = data.products.filter(
-    (p) =>
+  const [query, search] = useState("");
+  const [sort, sortBy] = useState("");
+  const [inStock, onlyAvailable] = useState(false);
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const items = data.products.filter((p) => {
+    const text = [p.name, p.category, p.farmer].join(" ").toLowerCase();
+    return terms.every(term => text.includes(term)) &&
+      (!inStock || p.stock !== 0) &&
       (!farm || p.seller === farm) &&
-      (category === "saved"
-        ? wishlist.includes(p.id)
-        : category === "all" || p.category === category),
-  );
+      (category === "saved" ? wishlist.includes(p.id)
+        : category === "all" || p.category === category);
+  });
+  if (sort === "name") items.sort((a,b) => a.name.localeCompare(b.name, "en-IN"));
+  if (sort === "asc" || sort === "desc")
+    items.sort((a,b) => (a.price - b.price) * (sort === "asc" ? 1 : -1));
+
+  function reset() {
+    search(""); sortBy(""); onlyAvailable(false); set("all"); chooseFarm("");
+  }
   return (
     <>
+      <div className="market-tools">
+        <input type="search" aria-label="Search all listings" placeholder="Search products or farms"
+          value={query} onChange={e => search(e.target.value)} />
+        <select aria-label="Sort products" value={sort} onChange={e => sortBy(e.target.value)}>
+          <option value="">Featured</option>
+          <option value="asc">Price · Low to high</option>
+          <option value="desc">Price · High to low</option>
+          <option value="name">Name · A to Z</option>
+        </select>
       {data.farmers.some((f) => f.grower) && (
         <div className="center">
           <select
@@ -80,12 +101,20 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
           </select>
         </div>
       )}
+        <label><input type="checkbox" checked={inStock}
+          onChange={e => onlyAvailable(e.target.checked)} /> In stock only</label>
+      </div>
+      <div className="market-count">
+        <span role="status">{items.length} {items.length === 1 ? "product" : "products"}</span>
+        {(query || sort || inStock || farm || category !== "all") &&
+          <button onClick={reset}>Clear filters</button>}
+      </div>
       <div className="filter-tabs reveal">
         {["all", ...categories, "saved"].map((c, i) => (
           <button
             key={c}
             className={"filter-tab " + (category === c ? "active" : "")}
-            onClick={() => set(c)}
+            aria-pressed={category === c} onClick={() => set(c)}
           >
             {
               [
@@ -146,7 +175,7 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
           </article>
         ))}
       </div>
-      {!items.length && <p className="center">No products here yet.</p>}
+      {!items.length && <p className="center">No matching products. Try another category or clear your filters.</p>}
     </>
   );
 }

@@ -1,0 +1,67 @@
+/* Allow for the fixed header when following section links. */
+html { scroll-padding-top: 118px; }
+#loginNavBtn {
+  max-width: 118px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mobile-menu {
+  z-index: 1000;
+  max-height: calc(100dvh - 70px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mobile-menu .nav-search {
+  width: 100%;
+  max-width: none;
+  margin-bottom: 10px;
+}
+.mobile-menu .search-drop {
+  position: static;
+  margin-top: 6px;
+}
+#mobileLoginBtn { white-space: normal; overflow-wrap: anywhere; }
+.google-popup-box, .otp-box, .modal {
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+.google-popup-box, .otp-box { max-width: 94vw; }
+.otp-input { min-width: 0; }
+.toast { width: max-content; max-width: 92vw; white-space: normal; }
+.cart-item-info, .contact-grid > *, .form-row > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  html { scroll-padding-top: 140px; }
+  #home { padding-top: 140px; }
+  .hero-content { width: 100%; padding: 24px 0; }
+  .hero-stats { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .nav-actions > .nav-btn:first-child { display: none; }
+  .nav-actions { gap: 4px; }
+  .nav-btn { padding: 8px 10px; }
+  .hamburger { min-height: 42px; justify-content: center; }
+  .nav-brand { gap: 5px; }
+  .nav-brand img { height: clamp(32px, 9vw, 46px); }
+  .nav-brand-name { font-size: clamp(14px, 4vw, 18px); }
+  #loginNavBtn { max-width: 19vw; }
+  .location-bar { gap: 6px; padding: 6px 3%; }
+  .loc-text { line-height: 16px; max-height: 48px; overflow: auto; }
+  .loc-detect { padding: 7px; max-width: 100px; }
+  .modal-body, .modal-head, .otp-box, .google-popup-box, .admin-body { padding: 18px 14px; }
+  .modal-head { padding-right: 46px; }
+  .upi-apps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cart-item { gap: 6px; flex-wrap: wrap; }
+  .cart-item-info { flex-basis: 92px; }
+  .order-meta, .admin-tabs { flex-wrap: wrap; }
+  .admin-stats { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+  input:not(.otp-input), textarea, select, .nav-search input { font-size: 16px; }
+}
+@media (max-width: 370px) {
+  .nav-brand-name { white-space: normal; }
+  .nav-brand-name span { display: block; }
+  .nav-brand-sub { display: none; }
+  .cstep-label { font-size: 10px; }
+}
+.gp-account > div { min-width: 0; overflow-wrap: anywhere; }
+nav.scrolled ~ .location-bar, nav.scrolled ~ .mobile-menu { top: 62px; }

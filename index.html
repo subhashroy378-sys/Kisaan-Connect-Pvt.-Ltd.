@@ -462,32 +462,6 @@
       .mobile-menu a:hover {
         color: var(--gold);
       }
-      .mm-search {
-        position: relative;
-        margin-bottom: 10px;
-      }
-      .mm-search input {
-        width: 100%;
-        background: rgba(255, 255, 255, 0.12);
-        border: 1.5px solid rgba(255, 255, 255, 0.25);
-        border-radius: 30px;
-        padding: 10px 16px 10px 38px;
-        color: #fff;
-        font-family: "Nunito", sans-serif;
-        font-size: 0.9rem;
-        outline: none;
-      }
-      .mm-search input::placeholder {
-        color: rgba(255, 255, 255, 0.5);
-      }
-      .mm-search-icon {
-        position: absolute;
-        left: 13px;
-        top: 50%;
-        transform: translateY(-50%);
-        color: rgba(255, 255, 255, 0.6);
-      }
-
       #home {
         min-height: 100vh;
         background: linear-gradient(
@@ -2654,14 +2628,15 @@
         background: #ffebee;
       }
 
-      @media (max-width: 900px) {
-        .nav-links,
-        .nav-search {
+      @media (max-width: 1280px) {
+        .nav-links {
           display: none !important;
         }
         .hamburger {
           display: flex;
         }
+      }
+      @media (max-width: 900px) {
         .footer-grid {
           grid-template-columns: 1fr 1fr;
         }
@@ -2687,6 +2662,7 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="responsive.css" />
   </head>
   <body>
     <div id="loader">
@@ -2775,7 +2751,7 @@
             <div class="udrop-item" onclick="doLogout()">🚪 Logout</div>
           </div>
         </div>
-        <button class="hamburger" id="hamburger" onclick="toggleMobile()">
+        <button class="hamburger" id="hamburger" aria-label="Menu" aria-controls="mobileMenu" aria-expanded="false" onclick="toggleMobile()">
           <span></span><span></span><span></span>
         </button>
       </div>
@@ -2799,10 +2775,6 @@
     </div>
 
     <div class="mobile-menu" id="mobileMenu">
-      <div class="mm-search">
-        <span class="mm-search-icon">🔍</span
-        ><input type="text" placeholder="Search products…" />
-      </div>
       <a href="#home" onclick="closeMobile()">🏠 Home</a>
       <a href="#about" onclick="closeMobile()">ℹ️ About</a>
       <a href="#products" onclick="closeMobile()">🥦 Products</a>
@@ -4857,6 +4829,7 @@
       }
 
       function openCart() {
+        closeMobile();
         document.getElementById("cartPanel").classList.add("open");
         document.getElementById("cartOverlay").classList.add("open");
         renderCart();
@@ -4902,6 +4875,7 @@
       }
 
       function handleNavLogin() {
+        closeMobile();
         if (currentUser) toggleUserDrop();
         else openLogin();
       }
@@ -5556,11 +5530,24 @@
       function scrollToTop() {
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
+      // Keep one search input and results list across rotations.
+      const compactNav = matchMedia("(max-width: 1280px)");
+      const searchBox = document.querySelector(".nav-search");
+      function placeSearch() {
+        closeMobile();
+        if (compactNav.matches) document.getElementById("mobileMenu").prepend(searchBox);
+        else document.querySelector(".nav-left").append(searchBox);
+      }
+      compactNav.addEventListener("change", placeSearch);
+      placeSearch();
+
       function toggleMobile() {
         document.getElementById("hamburger").classList.toggle("open");
-        document.getElementById("mobileMenu").classList.toggle("open");
+        const open = document.getElementById("mobileMenu").classList.toggle("open");
+        document.getElementById("hamburger").setAttribute("aria-expanded", open);
       }
       function closeMobile() {
+        document.getElementById("hamburger").setAttribute("aria-expanded", "false");
         document.getElementById("hamburger").classList.remove("open");
         document.getElementById("mobileMenu").classList.remove("open");
       }

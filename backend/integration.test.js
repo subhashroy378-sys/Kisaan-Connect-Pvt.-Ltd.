@@ -281,4 +281,19 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   assert.equal(meAfter.farm?.status, undefined);
   assert.equal(meAfter.orders.length, history.orders.length);
   assert((await call("admin")).orders.some(o=>o._id===mixed._id));
+
+  // Changing a password must not revoke the current account's admin role.
+  const oldSession = cookie;
+  const nextPassword = "Different-passphrase-42";
+  await call("security/change", {current:"wrong-pass",password:nextPassword},403);
+  await call("security/change", {current:buyer.password,password:nextPassword},200);
+  const freshSession = cookie;
+  assert.equal((await call("me")).admin,true);
+  cookie = oldSession;
+  assert.equal(await call("me"),null);
+  cookie = freshSession;
+  await call("logout",{},204);
+  await call("auth/login",{email:second.email,password:buyer.password},401);
+  await call("auth/login",{email:second.email,password:nextPassword});
+  assert.equal((await call("me"))._id,second._id);
 });

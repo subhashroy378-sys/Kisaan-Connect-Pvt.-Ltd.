@@ -5,7 +5,7 @@ import express from "express";
 import session from "express-session";
 import MongoStore from "connect-mongo";
 import mongoose from "mongoose";
-import bcrypt from "bcryptjs";
+import { installAuth } from "./auth.js";
 import { rateLimit } from "express-rate-limit";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -32,6 +32,13 @@ const User = model("User", {
   email: { type: String, unique: true },
   name: String,
   password: String,
+  authVersion: Number,
+  hasPassword: { type:Boolean, default:true },
+  emailVerified: Boolean,
+  googleUid: {type:String,unique:true,sparse:true},
+  verifiedPhone:String,
+  resetHash:{type:String,select:false},resetUntil:{type:Date,select:false},
+  verifyHash:{type:String,select:false},verifyUntil:{type:Date,select:false},
   admin: Boolean,
   phone:String, addresses:[{label:String,address:String,phone:String}],
   farm: {
@@ -132,9 +139,19 @@ app.use((req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
+// A stable per-installation key keeps local logins valid across restarts.
+function sessionKey(){
+  if(process.env.SESSION_SECRET)return process.env.SESSION_SECRET;
+  fs.mkdirSync(".data",{recursive:true});
+  const path=".data/session-key";
+  if(!fs.existsSync(path)){
+    fs.writeFileSync(path,randomBytes(32).toString("hex"),{flag:"wx",mode:0o600});
+  }
+  return fs.readFileSync(path,"utf8").trim();
+}
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || randomBytes(32).toString("hex"),
+    secret: sessionKey(),
     store: MongoStore.create({ client: mongoose.connection.getClient() }),
     saveUninitialized: false,
     resave: false,
@@ -174,36 +191,7 @@ app.get("/api/catalog", async (req, res) =>
     demo,
   }),
 );
-app.post("/api/auth/:mode", limited, async (req, res) => {
-  const { name, password, email: input } = req.body;
-  const email = emailOf(input);
-  check(
-    typeof password === "string" &&
-      password.length >= 8 &&
-      Buffer.byteLength(password) <= 72,
-    "Password must be at least 8 characters and at most 72 bytes",
-  );
-  let user;
-  if (req.params.mode === "signup")
-    user = await User.create({
-      email,
-      name: field(name),
-      password: await bcrypt.hash(password, 12),
-    });
-  else {
-    user = await User.findOne({ email });
-    check(
-      user && (await bcrypt.compare(password, user.password)),
-      "Invalid login",
-      401,
-    );
-  }
-  req.session.regenerate((err) => {
-    if (err) return res.sendStatus(500);
-    req.session.uid = user.id;
-    res.json({ ok: true });
-  });
-});
+await installAuth({app,User,check,field,emailOf});
 app.post("/api/logout", (req, res) =>
   req.session.destroy((err) => res.sendStatus(err ? 500 : 204)),
 );
@@ -231,6 +219,7 @@ app.use("/api", async (req, res, next) => {
   req.user =
     req.session.uid &&
     (await User.findById(req.session.uid).select("-password"));
+  if(req.user && (req.user.authVersion||0)!==(req.session.version||0)) req.user=null;
   if (!req.user && req.path === "/me") return res.json(null);
   check(req.user, "Please sign in", 401);
   next();
@@ -238,6 +227,7 @@ app.use("/api", async (req, res, next) => {
 app.get("/api/me", async (req, res) =>
   res.json({
     ...req.user.toObject(),
+    googleLinked:Boolean(req.user.googleUid), googleUid:undefined, authVersion:undefined,
     reviewed: await Rating.distinct("sku",{buyer:req.user.id}),
     orders: await Order.find({ buyer: req.user.id }).sort("-createdAt"),
   }),

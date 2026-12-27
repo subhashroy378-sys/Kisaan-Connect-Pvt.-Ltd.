@@ -1,0 +1,10 @@
+.access label {font-weight:700;color:#214832;font-size:.94rem}
+.access p,.access small {color:#506357;line-height:1.5}
+.access input {font-size:16px!important}
+.access .access-secret {display:block;position:relative}
+.access .access-secret input {padding-right:74px}
+.access-secret button,.access-link {background:transparent;border:0;color:#23643b;font:inherit;font-weight:800;cursor:pointer;min-height:40px}
+.access-secret button {position:absolute;right:5px;top:50%;transform:translateY(-50%);padding:0 10px}
+.access button:focus-visible {outline:3px solid #d5a628;outline-offset:2px}
+.access-link:hover,.access-secret button:hover {text-decoration:underline}
+.access button:disabled {cursor:wait;opacity:.65}

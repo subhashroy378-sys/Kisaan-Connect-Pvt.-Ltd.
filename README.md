@@ -13,7 +13,7 @@ npm run dev
 
 Open http://localhost:5173. Vite forwards /api requests to Express on 127.0.0.1:5000. To start them separately use `npm run dev -w backend` and `npm run dev -w frontend` in separate terminals.
 
-The first run downloads MongoDB 8.0.12 on supported platforms. WiredTiger persists data in backend/.data. Alternatively, copy backend/.env.example to backend/.env and set MONGODB_URI to your own MongoDB database, e.g. mongodb://127.0.0.1:27017/kisaan. Keep secrets outside Git. Set SESSION_SECRET to a long random value to keep sessions valid across restarts. Without it you must log in again.
+The first run downloads MongoDB 8.0.12 on supported platforms. WiredTiger persists data in backend/.data. Alternatively, copy backend/.env.example to backend/.env and set MONGODB_URI to your own MongoDB database, e.g. mongodb://127.0.0.1:27017/kisaan. Keep secrets outside Git. Set SESSION_SECRET to a long random value to keep sessions valid across restarts. Without it, development creates a private key in backend/.data/session-key. Keep this file private. Production requires SESSION_SECRET.
 
 - A fresh database starts empty. For practice only, set SEED_DEMO=true in backend/.env before starting with a separate development database. It populates empty product, farmer and review collections from the original site. Disabling the flag leaves those records in place. Switch databases for real use.
 - To manage the store, register your own account and copy the Account ID from your account dialog. Set PROMOTE_USER_ID in backend/.env to this exact ID, restart the backend once, remove the setting and sign in again. The admin role persists. Add products, review orders, update delivery status and resolve enquiries from the admin dashboard.
@@ -30,7 +30,7 @@ The first run downloads MongoDB 8.0.12 on supported platforms. WiredTiger persis
 
 The GitHub Pages workflow is unchanged. It cannot host Express. Use a Node host and a same-origin HTTPS reverse proxy serving frontend/dist and forwarding /api to the backend on loopback. The production configuration assumes one trusted proxy and requires NODE_ENV=production, MONGODB_URI and SESSION_SECRET. Use a new database without demo records.
 
-This is a development build. Stock is deducted per item at checkout with rollback on ordinary errors. Multi-item orders are not crash-atomic on standalone MongoDB. There is no shipping integration, payment gateway, email verification, OTP or password recovery. Product reviews require a delivered purchase. Verify business details, imagery, marketing claims and contact links before going live. Test real devices and review authentication, backups and order concurrency before taking customer orders.
+This is a development build. Stock is deducted per item at checkout with rollback on ordinary errors. Multi-item orders are not crash-atomic on standalone MongoDB. There is no shipping integration or payment gateway. Email, Google and SMS features require separate configuration. Product reviews require a delivered purchase. Verify business details, imagery, marketing claims and contact links before going live. Test real devices and review authentication, backups and order concurrency before taking customer orders.
 
 ## Store management
 
@@ -62,3 +62,24 @@ My Orders shows the current delivery stage and offers a PDF invoice for non-canc
 A buyer can cancel an entire order only while it is Placed. Tracked quantities return to stock. After delivery each product can be reviewed once per buyer. The first name and review are public.
 
 To upgrade from the farmer management version, stop both servers and back up your project, including backend/.env and backend/.data. Merge frontend and backend into the existing project. Keep the original database and settings. No dependency changes are required for this update. Run npm test and npm run build before starting npm run dev.
+
+## Account security
+
+Use Node 24. After upgrading, run npm test and npm run build from the project root, then npm run dev. The login dialog supports password visibility and confirmation. Open your account and choose Account security to change a password. Existing accounts keep their roles and orders. Password changes rotate the active session and invalidate older sessions. Resetting a password requires signing in again. Cookies last up to seven days. You may need to sign in once after the upgrade.
+
+### Email verification and password recovery
+
+In Resend, verify your sending domain and create a sending API key. In backend/.env set RESEND_API_KEY and MAIL_FROM (an address on that domain). Restart the API and reload the storefront. Account security now offers Verify email. Login offers Forgot password. Codes are valid for 15 minutes and are replaced when a new one is requested. Only their hashes are stored. A reset response does not indicate whether the address is registered. Check Resend delivery logs if a message is missing. Verification is optional for existing password accounts.
+
+### Google login and mobile verification
+
+1. Register a web app in Firebase. Enable Google and/or Phone in Authentication → Sign-in method. Add localhost and your production hostname to Authorized domains. Configure SMS region settings for India and use Firebase test numbers first. Real SMS may require billing and incur charges.
+2. Install the optional server dependency from the project root using `npm install -w backend firebase-admin`. Retain the updated manifests and lockfile when deploying. Core email/password login does not need this package.
+3. Set FIREBASE_WEB_API_KEY, FIREBASE_AUTH_DOMAIN, FIREBASE_PROJECT_ID and FIREBASE_APP_ID in backend/.env from the web app settings. Use Google Application Default Credentials for that project. On a development PC, GOOGLE_APPLICATION_CREDENTIALS can point to an absolute path such as C:/private/kisaan-service-account.json outside the project. Keep private credentials out of Git, chat and frontend files. Prefer a managed service identity in production.
+4. Set ENABLE_GOOGLE=true and/or ENABLE_PHONE=true. Restart the API and refresh the page. /api/security/options returns only feature switches and public web settings. The browser loads Firebase from www.gstatic.com on demand.
+5. Existing users sign in with their password first and use Account security → Connect Google with the same verified email. A new Google email creates a customer account. Google sign-in does not grant farmer or admin rights. To add a password to a Google-only account, use the configured email reset flow.
+6. Phone verification is for signed-in users with Indian mobile numbers. It updates the profile phone after Firebase confirms the SMS code. It is not phone-only login or two-factor authentication. Delivery numbers are separate.
+
+### Checks before rollout
+
+Use separate browser sessions to verify password changes sign other sessions out. Restart the local server and confirm a valid login persists. Test email delivery, code expiration, Google consent and SMS with your own configured test project before enabling them for customers. Keep HTTPS and the trusted proxy configuration in production. No provider secrets are included.

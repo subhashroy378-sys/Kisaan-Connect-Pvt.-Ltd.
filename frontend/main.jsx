@@ -1,3 +1,4 @@
+import { Login, Security } from "./Access";
 import { Profile, Delivery, Details, Saved, Updates, Purchase } from "./Customer";
 import { FarmApplication } from "./Farm";
 import Dashboard from "./Dashboard";
@@ -25,7 +26,7 @@ async function api(path, body) {
 const fields = (form) => Object.fromEntries(new FormData(form));
 const guest = { cart: [], wishlist: [] };
 let timer;
-function App({ initial, account }) {
+function App({ initial, account, options }) {
   const [data, setData] = useState(initial),
     [user, setUser] = useState(account);
   const [basket, setBasket] = useState(
@@ -119,11 +120,8 @@ function App({ initial, account }) {
       notify("Message received");
     });
   }
-  function authenticate(e) {
-    e.preventDefault();
-    const values = fields(e.currentTarget);
-    run(async () => {
-      await api("auth/" + panel, values);
+  async function authenticate(mode, values) {
+      await api("auth/" + mode, values);
       const me = await api("me");
       const merged = new Map(me.cart.map((i) => [i.sku, i.qty]));
       for (const i of cart)
@@ -137,7 +135,6 @@ function App({ initial, account }) {
       setUser(me);
       setBasket(next);
       setPanel(next.cart.length ? "cart" : "account");
-    });
   }
   async function manage(path, body, role = "admin") {
     if (path) await api(role + "/" + path, body);
@@ -289,6 +286,8 @@ function App({ initial, account }) {
                   {
                     login: "Welcome back",
                     signup: "Create account",
+                    forgot: "Reset password",
+                    security: "Account security",
                     apply: "Register your farm",
                     orders: "My Orders",
                     profile: "Profile & addresses",
@@ -306,35 +305,11 @@ function App({ initial, account }) {
               </button>
             </div>
             <div className="modal-body">
-              {["login", "signup"].includes(panel) && (
-                <form onSubmit={authenticate}>
-                  {panel === "signup" && (
-                    <input name="name" placeholder="Full name" required />
-                  )}
-                  <input
-                    type="email"
-                    name="email"
-                    placeholder="Email"
-                    required
-                  />
-                  <input
-                    name="password"
-                    placeholder="Password (8+ characters)"
-                    type="password"
-                    minLength={8}
-                    required
-                  />
-                  <button className="form-btn" disabled={busy}>
-                    {panel === "login" ? "Login" : "Sign up"}
-                  </button>
-                  <button
-                    className="filter-tab"
-                    type="button"
-                    onClick={() => open(panel === "login" ? "signup" : "login")}
-                  >
-                    {panel === "login" ? "Create account" : "Back to login"}
-                  </button>
-                </form>
+              {["login","signup","forgot"].includes(panel)&&(
+                <Login {...{panel,open,options,authenticate,busy,api,run,notify}}/>
+              )}
+              {panel==="security"&&user&&(
+                <Security {...{options,user,busy,run,api,notify}} refresh={setUser}/>
               )}
               {panel === "apply" && (
                 <FarmApplication
@@ -358,6 +333,7 @@ function App({ initial, account }) {
                 <>
                   <p>{user.email}</p>
                   <small>Account ID · {user._id}</small>
+                  <button className="filter-tab" onClick={()=>open("security")}>Account security</button>
                   <button className="filter-tab" onClick={()=>open("profile")}>Profile &amp; addresses</button>
                   <button className="filter-tab" onClick={()=>open("saved")}>My wishlist ({wishlist.length})</button>
                   <button className="filter-tab" onClick={()=>open("updates")}>Order updates</button>
@@ -481,8 +457,8 @@ function Order({ order: o, update }) {
   );
 }
 const root = createRoot(document.getElementById("root"));
-Promise.all([api("catalog"), api("me")])
-  .then(([initial, account]) => root.render(<App {...{ initial, account }} />))
+Promise.all([api("catalog"), api("me"), api("security/options").catch(()=>({}))])
+  .then(([initial, account, options]) => root.render(<App {...{ initial, account, options }} />))
   .catch(() =>
     root.render(<p>Store unavailable. Check the API connection and reload.</p>),
   );

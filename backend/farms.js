@@ -85,7 +85,7 @@ export function manageFarms({User, Product, field, check}) {
       { _id: req.params.id, "farm.status": field(req.body.current) },
       { $set: { "farm.name": info.name, "farm.loc": info.loc,
                 "farm.address": info.address, "farm.crops": info.crops } },
-      { new: true },
+      { returnDocument: "after" },
     );
     check(updated, "Refresh the application before editing", 409);
     await Product.updateMany({ seller: updated.id }, { farmer: info.name });

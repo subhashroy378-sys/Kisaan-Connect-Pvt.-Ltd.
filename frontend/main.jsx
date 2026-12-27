@@ -138,6 +138,12 @@ function App({ initial, account }) {
   async function manage(path, body, role = "admin") {
     if (path) await api(role + "/" + path, body);
     const [stats, catalog] = await Promise.all([api(role), api("catalog")]);
+    if (path?.startsWith("farms/")) {
+      const me = await api("me");
+      setUser(me);
+      setBasket(me);
+      notify("Farmer details updated");
+    }
     setAdmin(stats);
     setData(catalog);
     open("admin");
@@ -314,7 +320,9 @@ function App({ initial, account }) {
                   <button className="form-btn" onClick={() => open("orders")}>
                     My Orders
                   </button>
-                  {user.farm?.status === "Approved" ? (
+                  {user.farm?.status === "Suspended" ? (
+                    <p>Selling is suspended. Contact the store administrator.</p>
+                  ) : user.farm?.status === "Approved" ? (
                     <button
                       className="form-btn"
                       onClick={() => run(() => manage(null, null, "farmer"))}

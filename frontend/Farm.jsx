@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 
-export function FarmApplication({ submit, busy, previous }) {
+export function FarmApplication({ submit, busy, previous, editing = false }) {
   return (
     <form
       onSubmit={(e) => {
@@ -29,7 +29,7 @@ export function FarmApplication({ submit, busy, previous }) {
         </label>
       ))}
       <button className="form-btn" disabled={busy}>
-        Submit for approval
+        {editing ? "Save changes" : "Submit for approval"}
       </button>
     </form>
   );
@@ -38,7 +38,7 @@ export function FarmApplication({ submit, busy, previous }) {
 export function Applications({ sold, farms, action, busy }) {
   return (
     <>
-      {["Pending", "Approved", "Rejected"].map((status) => {
+      {["Pending", "Approved", "Suspended", "Rejected"].map((status) => {
         const group = farms.filter((f) => f.farm.status === status);
         return (
           <div key={status}>
@@ -65,21 +65,7 @@ export function Applications({ sold, farms, action, busy }) {
                       .toLocaleString("en-IN")}
                   </p>
                 )}
-                {status === "Pending" &&
-                  ["Approved", "Rejected"].map((decision) => (
-                    <button
-                      key={decision}
-                      className={
-                        decision === "Approved" ? "kc-primary" : "kc-delete"
-                      }
-                      disabled={busy}
-                      onClick={() =>
-                        action("farms/" + _id, { status: decision })
-                      }
-                    >
-                      {decision === "Approved" ? "Approve" : "Reject"}
-                    </button>
-                  ))}
+                <FarmControls id={_id} farm={farm} email={email} action={action} busy={busy} />
               </div>
             ))}
           </div>
@@ -145,6 +131,45 @@ export function PhotoField({ product, setUpload, setReading }) {
       {(preview || url.startsWith("/api/photos/")) && (
         <img src={preview || url} alt="Product preview" />
       )}
+    </div>
+  );
+}
+
+const controls = {
+  Pending: [["Approve", "Approved"], ["Reject", "Rejected"]],
+  Approved: [["Suspend farmer", "Suspended"], ["Remove farmer role", "Removed"]],
+  Suspended: [["Reactivate farmer", "Approved"], ["Remove farmer role", "Removed"]],
+  Rejected: [],
+};
+
+function FarmControls({ id, farm, email, action, busy }) {
+  const [editing, setEditing] = useState(false);
+  const path = "farms/" + id;
+  const current = farm.status;
+  function change(status, label) {
+    const warning = status === "Removed"
+      ? "This archives the farm's listings and removes them from carts and wishlists. The login, admin permissions, store listings and order history stay intact. Selling again requires a new application."
+      : status === "Suspended"
+        ? "The farm and its listings will be hidden and removed from carts and wishlists until you reactivate the farm. Carts will not be restored."
+        : "";
+    if (warning && !window.confirm(label + " for " + email + "?\\n\\n" + warning)) return;
+    action(path, { current, status });
+  }
+  if (editing) return (
+    <div className="kc-editor" style={{display:"block"}}>
+      <FarmApplication editing busy={busy} previous={farm}
+        submit={details => action(path + "/edit", { ...details, current }, () => setEditing(false))} />
+      <button disabled={busy} onClick={() => setEditing(false)}>Cancel</button>
+    </div>
+  );
+  return (
+    <div style={{display:"flex", flexWrap:"wrap", gap:8}}>
+      <button disabled={busy} onClick={() => setEditing(true)}>Edit farmer details</button>
+      {controls[current].map(([label,status]) => (
+        <button key={status} disabled={busy}
+          className={status === "Approved" ? "kc-primary" : "kc-delete"}
+          onClick={() => change(status,label)}>{label}</button>
+      ))}
     </div>
   );
 }

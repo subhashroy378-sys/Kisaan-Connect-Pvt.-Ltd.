@@ -1,4 +1,4 @@
-import { farmRoutes, publicFarms } from "./farms.js";
+import { farmRoutes, publicFarms, availableProducts, manageFarms } from "./farms.js";
 import { inventoryRoutes } from "./inventory.js";
 import "dotenv/config";
 import express from "express";
@@ -159,7 +159,7 @@ function emailOf(value) {
 }
 app.get("/api/catalog", async (req, res) =>
   res.json({
-    products: await Product.find({ archived: { $ne: true } }).lean(),
+    products: await Product.find(await availableProducts(User)).lean(),
     farmers: [...(await publicFarms(User)), ...(await Farmer.find())],
     reviews: await Review.find(),
     delivered: await Order.countDocuments({ status: "Delivered" }),
@@ -214,7 +214,7 @@ app.get("/api/photos/:id", async (req, res) => {
   check(mongoose.isObjectIdOrHexString(req.params.id), "Image not found", 404);
   const product = await Product.findOne({
     _id: req.params.id,
-    archived: { $ne: true },
+    ...await availableProducts(User),
   }).select("+photo");
   check(product?.photo, "Image not found", 404);
   res.type("image/webp").send(product.photo);
@@ -241,7 +241,7 @@ app.post("/api/basket", async (req, res) => {
       cart.length <= 200 &&
       wishlist.length <= 200,
   );
-  const valid = await Product.distinct("id", { archived: { $ne: true } });
+  const valid = await Product.distinct("id", await availableProducts(User));
   check(
     cart.every(
       (i) =>
@@ -266,9 +266,10 @@ app.post("/api/orders", async (req, res) => {
     /^\d{10}$/.test(phone) && /^[a-f0-9-]{36}$/.test(field(key)),
     "Check your phone number",
   );
+  const available = await availableProducts(User);
   const items = [];
   for (const { sku, qty } of req.user.cart) {
-    const product = await Product.findOne({ id: sku, archived: { $ne: true } });
+    const product = await Product.findOne({ id: sku, ...available });
     check(product, "Product unavailable");
     items.push({
       sku,
@@ -343,16 +344,7 @@ async function restoreStock(items) {
   for (const item of items.filter((i) => i.tracked))
     await Product.updateOne({ id: item.sku }, { $inc: { stock: item.qty } });
 }
-app.post("/api/admin/farms/:id", async (req, res) => {
-  const status = req.body.status;
-  check(["Approved", "Rejected"].includes(status));
-  const applicant = await User.findOneAndUpdate(
-    { _id: req.params.id, "farm.status": "Pending" },
-    { "farm.status": status },
-  );
-  check(applicant, "Application already reviewed", 409);
-  res.sendStatus(204);
-});
+app.use("/api/admin/farms", manageFarms({ User, Product, field, check }));
 app.post("/api/admin/orders/:id", async (req, res) => {
   const { status } = req.body;
   check(

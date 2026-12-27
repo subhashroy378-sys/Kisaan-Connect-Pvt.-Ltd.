@@ -211,4 +211,33 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
     assert(!result.orders[0].phone);
     await call("admin", null, 403);
   }
+
+  cookie = manager;
+  const farmPath = "admin/farms/" + apple.seller;
+  await call(farmPath + "/edit", { ...farm, current:"Approved", name:"Valley Farm" }, 204);
+  const listingForA = async () => (await call("catalog")).products.find(p => p.id === apple.id);
+  assert.equal((await listingForA()).farmer, "Valley Farm");
+  await call(farmPath, {current:"Approved",status:"Suspended"}, 204);
+  assert.equal(await listingForA(), undefined);
+  cookie = a;
+  await call("farmer", null, 403);
+  await call("farmer/apply", farm, 409);
+  cookie = manager;
+  await call(farmPath, {current:"Suspended",status:"Approved"}, 204);
+  assert.equal((await listingForA()).stock, 1);
+  await call(farmPath, {current:"Approved",status:"Removed"}, 204);
+  assert.equal(await listingForA(), undefined);
+  cookie = a;
+  await call("farmer", null, 403);
+  assert.equal((await call("me")).farm?.status, undefined);
+  cookie = manager;
+  const self = "admin/farms/" + (await call("me"))._id;
+  await call("farmer/apply", farm, 201);
+  await call(self, {status:"Approved"}, 204);
+  await call(self, {current:"Approved",status:"Removed"}, 204);
+  const meAfter = await call("me");
+  assert.equal(meAfter.admin, true);
+  assert.equal(meAfter.farm?.status, undefined);
+  assert.equal(meAfter.orders.length, history.orders.length);
+  assert((await call("admin")).orders.some(o=>o._id===mixed._id));
 });

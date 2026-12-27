@@ -34,11 +34,21 @@ export async function googleProof(config) {
 
 export async function sendPhoneCode(config, number, container) {
   const client = await load(config);
-  const captcha = new client.sdk.RecaptchaVerifier(client.auth, container, {size:"invisible"});
+  // Invisible reCAPTCHA can retain the rendered element after clear().
+  // Give each attempt a fresh child inside the React-owned container.
+  if (!container?.isConnected) throw new Error("Reopen Account security and try again.");
+  const mount = document.createElement("div");
+  container.appendChild(mount);
+  let captcha;
   try {
+    captcha = new client.sdk.RecaptchaVerifier(client.auth, mount, {size:"invisible"});
     const result = await client.sdk.signInWithPhoneNumber(client.auth, "+91"+number, captcha);
     return async code => proof(client, await result.confirm(code));
   } finally {
-    captcha.clear();
+    try {
+      captcha?.clear();
+    } finally {
+      mount.remove();
+    }
   }
 }

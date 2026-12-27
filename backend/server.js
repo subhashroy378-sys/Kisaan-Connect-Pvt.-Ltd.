@@ -1,3 +1,4 @@
+import { farmRoutes, publicFarms } from "./farms.js";
 import { inventoryRoutes } from "./inventory.js";
 import "dotenv/config";
 import express from "express";
@@ -32,6 +33,13 @@ const User = model("User", {
   name: String,
   password: String,
   admin: Boolean,
+  farm: {
+    name: String,
+    loc: String,
+    address: String,
+    crops: [String],
+    status: String,
+  },
   cart: [{ sku: Number, qty: Number }],
   wishlist: [Number],
 });
@@ -44,6 +52,8 @@ const Product = model("Product", {
   farmer: String,
   img: String,
   badge: String,
+  seller: String,
+  photo: { type: Buffer, select: false },
   stock: Number,
   archived: Boolean,
 });
@@ -99,7 +109,12 @@ if (process.env.PROMOTE_USER_ID) {
 }
 const app = express();
 if (production) app.set("trust proxy", 1);
-app.use(express.json({ limit: "32kb" }));
+const smallBody = express.json({ limit: "32kb" });
+app.use((req, res, next) =>
+  /^\/api\/(admin|farmer)\/products(\/|$)/.test(req.path)
+    ? next()
+    : smallBody(req, res, next),
+);
 app.use((req, res, next) => {
   if (
     req.method === "POST" &&
@@ -145,7 +160,7 @@ function emailOf(value) {
 app.get("/api/catalog", async (req, res) =>
   res.json({
     products: await Product.find({ archived: { $ne: true } }).lean(),
-    farmers: await Farmer.find(),
+    farmers: [...(await publicFarms(User)), ...(await Farmer.find())],
     reviews: await Review.find(),
     delivered: await Order.countDocuments({ status: "Delivered" }),
     demo,
@@ -194,6 +209,15 @@ app.post("/api/contact", limited, async (req, res) => {
     message: field(cMsg, 1, 3000),
   });
   res.sendStatus(201);
+});
+app.get("/api/photos/:id", async (req, res) => {
+  check(mongoose.isObjectIdOrHexString(req.params.id), "Image not found", 404);
+  const product = await Product.findOne({
+    _id: req.params.id,
+    archived: { $ne: true },
+  }).select("+photo");
+  check(product?.photo, "Image not found", 404);
+  res.type("image/webp").send(product.photo);
 });
 app.use("/api", async (req, res, next) => {
   req.user =
@@ -250,6 +274,8 @@ app.post("/api/orders", async (req, res) => {
       sku,
       qty,
       tracked: product.stock != null,
+      seller: product.seller,
+      farmer: product.farmer,
       name: product.name,
       price: product.price,
     });
@@ -298,6 +324,7 @@ app.post("/api/orders", async (req, res) => {
   await User.updateOne({ _id: req.user.id }, { cart: [] });
   res.status(201).json(order);
 });
+app.use("/api/farmer", farmRoutes({ Product, Order, User, check, field }));
 app.use("/api/admin", (req, res, next) => {
   check(req.user.admin, "Admin access required", 403);
   next();
@@ -307,12 +334,25 @@ app.get("/api/admin", async (req, res) =>
     orders: await Order.find().sort("-createdAt"),
     queries: await Inquiry.find().sort("-createdAt"),
     customers: await User.countDocuments(),
+    farms: await User.find({ "farm.status": { $exists: true } })
+      .select("name email farm")
+      .sort("-updatedAt"),
   }),
 );
 async function restoreStock(items) {
   for (const item of items.filter((i) => i.tracked))
     await Product.updateOne({ id: item.sku }, { $inc: { stock: item.qty } });
 }
+app.post("/api/admin/farms/:id", async (req, res) => {
+  const status = req.body.status;
+  check(["Approved", "Rejected"].includes(status));
+  const applicant = await User.findOneAndUpdate(
+    { _id: req.params.id, "farm.status": "Pending" },
+    { "farm.status": status },
+  );
+  check(applicant, "Application already reviewed", 409);
+  res.sendStatus(204);
+});
 app.post("/api/admin/orders/:id", async (req, res) => {
   const { status } = req.body;
   check(

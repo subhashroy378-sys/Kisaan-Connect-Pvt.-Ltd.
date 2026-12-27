@@ -30,7 +30,7 @@ The first run downloads MongoDB 8.0.12 on supported platforms. WiredTiger persis
 
 The GitHub Pages workflow is unchanged. It cannot host Express. Use a Node host and a same-origin HTTPS reverse proxy serving frontend/dist and forwarding /api to the backend on loopback. The production configuration assumes one trusted proxy and requires NODE_ENV=production, MONGODB_URI and SESSION_SECRET. Use a new database without demo records.
 
-This is a development build. Stock is deducted per item at checkout with rollback on ordinary errors. Multi-item orders are not crash-atomic on standalone MongoDB. There is no shipping integration, payment gateway, email verification, OTP or password recovery. Farmer and review records currently need database imports. Verify business details, imagery, marketing claims and contact links before going live. Test real devices and review authentication, backups and order concurrency before taking customer orders.
+This is a development build. Stock is deducted per item at checkout with rollback on ordinary errors. Multi-item orders are not crash-atomic on standalone MongoDB. There is no shipping integration, payment gateway, email verification, OTP or password recovery. Review records currently need database imports. Verify business details, imagery, marketing claims and contact links before going live. Test real devices and review authentication, backups and order concurrency before taking customer orders.
 
 ## Store management
 
@@ -40,4 +40,15 @@ Under Products, edit an existing listing and enter the current quantity availabl
 
 Deleting a product archives it, clears it from saved baskets, and keeps the historical prices and quantities on orders. A stale edit is rejected if the item changed after you opened it.
 
-To upgrade the previous MERN download, stop the app before copying files. Back up the entire project including backend/.data and backend/.env. Merge the update archive into the same folder as package.json. Do not replace the backend directory itself. No dependencies changed. Restart with npm run dev.
+To upgrade the previous MERN download, stop the app before copying files. Back up the entire project including backend/.data and backend/.env. Merge the update archive into the same folder as package.json. Do not replace the backend directory itself. Run `npm ci` in the project root to install the photo processing dependency. Restart with npm run dev.
+
+## Farmer workflow
+
+1. Create a separate account in a private window or use an existing customer login. Open your account and choose **Register as farmer**. The farm address is private to the applicant and admins. The farm name, grower name, area and crops are public after approval.
+2. In the admin window open **Admin dashboard → Farmers**. Approve or reject the application. A rejected applicant can apply again.
+3. In the applicant window choose **Farm pending · Check status**, then **Farmer dashboard → Products → Add product**. The same login can still buy items.
+4. Choose a JPEG, PNG or WebP up to 5 MB and 32 megapixels, or supply an HTTPS URL. The server resizes uploads to at most 1200 pixels per side and stores a WebP image with the product in MongoDB. Allow 8 MB JSON requests at your reverse proxy.
+5. Customers can shop by farm or combine items in one cart. Only new farmer-owned listings are linked to a seller account. A matching name on an older admin listing does not transfer ownership.
+6. Admins manage delivery status for the whole order. Farmers see only their lines, quantities and totals. Earnings show the gross value of delivered items, without fees or payout processing. Use Refresh to see recent changes.
+
+For a local check, run `npm test`. It starts an isolated database and exercises approval, photo storage, ownership boundaries and two-farmer checkout.

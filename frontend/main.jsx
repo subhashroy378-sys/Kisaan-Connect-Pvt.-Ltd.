@@ -1,3 +1,4 @@
+import { FarmApplication } from "./Farm";
 import Dashboard from "./Dashboard";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -134,9 +135,9 @@ function App({ initial, account }) {
       setPanel(next.cart.length ? "cart" : "account");
     });
   }
-  async function manage(path, body) {
-    if (path) await api("admin/" + path, body);
-    const [stats, catalog] = await Promise.all([api("admin"), api("catalog")]);
+  async function manage(path, body, role = "admin") {
+    if (path) await api(role + "/" + path, body);
+    const [stats, catalog] = await Promise.all([api(role), api("catalog")]);
     setAdmin(stats);
     setData(catalog);
     open("admin");
@@ -229,7 +230,7 @@ function App({ initial, account }) {
           close={() => open("")}
           action={(path, body, done) =>
             run(async () => {
-              await manage(path, body);
+              await manage(path, body, admin.seller ? "farmer" : "admin");
               done?.();
             })
           }
@@ -249,6 +250,7 @@ function App({ initial, account }) {
                   {
                     login: "Welcome back",
                     signup: "Create account",
+                    apply: "Register your farm",
                     orders: "My Orders",
                     checkout: "Checkout",
                     account: user?.name,
@@ -291,6 +293,20 @@ function App({ initial, account }) {
                   </button>
                 </form>
               )}
+              {panel === "apply" && (
+                <FarmApplication
+                  busy={busy}
+                  previous={user.farm}
+                  submit={(v) =>
+                    run(async () => {
+                      await api("farmer/apply", v);
+                      setUser(await api("me"));
+                      open("account");
+                      notify("Application sent");
+                    })
+                  }
+                />
+              )}
               {panel === "account" && (
                 <>
                   <p>{user.email}</p>
@@ -298,6 +314,30 @@ function App({ initial, account }) {
                   <button className="form-btn" onClick={() => open("orders")}>
                     My Orders
                   </button>
+                  {user.farm?.status === "Approved" ? (
+                    <button
+                      className="form-btn"
+                      onClick={() => run(() => manage(null, null, "farmer"))}
+                    >
+                      Farmer dashboard
+                    </button>
+                  ) : user.farm?.status === "Pending" ? (
+                    <button
+                      className="filter-tab"
+                      onClick={() => run(async () => setUser(await api("me")))}
+                    >
+                      Farm pending · Check status
+                    </button>
+                  ) : (
+                    <button
+                      className="filter-tab"
+                      onClick={() => open("apply")}
+                    >
+                      {user.farm?.status === "Rejected"
+                        ? "Application rejected · Apply again"
+                        : "Register as farmer"}
+                    </button>
+                  )}
                   {user.admin && (
                     <button
                       className="form-btn"
@@ -336,7 +376,8 @@ function App({ initial, account }) {
                   />
                   {items.map((i) => (
                     <p key={i.sku}>
-                      {i.name} × {i.qty} · ₹{i.qty * i.price}
+                      {i.name} × {i.qty} {i.farmer && " · " + i.farmer} · ₹
+                      {i.qty * i.price}
                     </p>
                   ))}
                   <strong>Cash on delivery · ₹{total}</strong>
@@ -378,12 +419,10 @@ function Order({ order: o, update }) {
       <p>{new Date(o.createdAt).toLocaleDateString()} · Cash on delivery</p>
       {o.items.map((i) => (
         <p key={i.sku}>
-          {i.name} × {i.qty}
+          {i.name} × {i.qty} {i.farmer && " · " + i.farmer}
         </p>
       ))}
-      <p>
-        {o.address} · {o.phone}
-      </p>
+      <p>{o.address && o.address + " · " + o.phone}</p>
       {update && (
         <select
           aria-label="Order status"

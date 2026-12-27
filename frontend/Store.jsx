@@ -15,6 +15,7 @@ export default function Store(props) {
     open,
     notify: showToast,
   } = props;
+  const [farm, chooseFarm] = useState("");
   const [locationHidden, setLocationHidden] = useState(false);
   function detectLocation() {
     if (!navigator.geolocation) {
@@ -279,7 +280,7 @@ export default function Store(props) {
             Indian farmers.
           </p>
         </div>
-        <Products {...props} />
+        <Products key={farm} {...props} farm={farm} chooseFarm={chooseFarm} />
       </section>{" "}
       <section id="farmers">
         <div className="center">
@@ -295,7 +296,7 @@ export default function Store(props) {
           </p>
         </div>
         <div className="farmers-grid" id="farmersGrid">
-          <Farmers rows={data.farmers} />
+          <Farmers rows={data.farmers} chooseFarm={chooseFarm} />
         </div>
       </section>
       <section id="testimonials">

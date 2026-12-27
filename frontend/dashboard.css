@@ -227,3 +227,29 @@
     flex-basis: 62%;
   }
 }
+.farm-review {
+  margin-bottom: 16px;
+}
+.farm-review button {
+  margin-right: 8px;
+}
+.farm-photo {
+  grid-column: 1/-1;
+}
+.farm-photo img {
+  width: 120px;
+  height: 90px;
+  border-radius: 12px;
+  object-fit: cover;
+  margin-top: 8px;
+}
+.farm-photo input[type="file"] {
+  font-size: 14px;
+}
+select.filter-tab {
+  max-width: 90%;
+}
+.farmer-card,
+.product-card {
+  overflow-wrap: anywhere;
+}

@@ -1,12 +1,15 @@
+import { Applications, PhotoField } from "./Farm";
 import React, { useState } from "react";
 import { categories } from "./Catalog";
 import logo from "./logo7884.png";
 import "./dashboard.css";
 
 const stages = ["Placed", "Packed", "Shipped", "Delivered", "Cancelled"];
-const sections = ["Overview", "Products", "Orders", "Enquiries"];
+
 const money = (n) => "₹" + n.toLocaleString("en-IN");
-function Editor({ product, action, cancel, busy }) {
+function Editor({ product, action, cancel, busy, farm }) {
+  const [upload, setUpload] = useState(""),
+    [reading, setReading] = useState(false);
   function submit(e) {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.currentTarget));
@@ -14,6 +17,7 @@ function Editor({ product, action, cancel, busy }) {
       "products" + (product._id ? "/" + product._id : ""),
       {
         ...v,
+        upload,
         price: Number(v.price),
         stock: Number(v.stock),
         updatedAt: product.updatedAt,
@@ -26,11 +30,10 @@ function Editor({ product, action, cancel, busy }) {
       <h2>{product._id ? "Edit product" : "Add product"}</h2>
       {Object.entries({
         name: "Product name",
-        farmer: "Farmer",
+        ...(!farm && !product.seller ? { farmer: "Farmer" } : {}),
         unit: "Unit (kg, litre, pack)",
         price: "Price per unit (₹)",
         stock: "Units in stock",
-        img: "Image URL (HTTPS)",
       }).map(([key, label]) => (
         <label key={key}>
           {label}
@@ -52,6 +55,7 @@ function Editor({ product, action, cancel, busy }) {
           />
         </label>
       ))}
+      <PhotoField {...{ product, setUpload, setReading }} />
       <label>
         Category
         <select name="category" defaultValue={product.category}>
@@ -61,7 +65,7 @@ function Editor({ product, action, cancel, busy }) {
         </select>
       </label>
       <div>
-        <button className="kc-primary" disabled={busy}>
+        <button className="kc-primary" disabled={busy || reading}>
           Save product
         </button>{" "}
         <button type="button" onClick={cancel}>
@@ -77,7 +81,13 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
     [query, search] = useState(""),
     [filter, select] = useState("All");
   const { orders, queries, customers } = admin;
-  const products = data.products;
+  const seller = admin.seller;
+  const sections = seller
+    ? ["Overview", "Products", "Orders", "Earnings"]
+    : ["Overview", "Products", "Orders", "Farmers", "Enquiries"];
+  const products = seller
+    ? data.products.filter((p) => p.seller === seller)
+    : data.products;
   const low = products.filter((p) => p.stock != null && p.stock <= 5);
   const sold = orders.filter((o) => o.status === "Delivered");
   const stats = [
@@ -86,7 +96,7 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
       "Open orders",
       orders.filter((o) => stages.slice(0, 3).includes(o.status)).length,
     ],
-    ["Accounts", customers],
+    seller ? ["Delivered orders", sold.length] : ["Accounts", customers],
     ["Low or sold out", low.length],
   ];
   const visible = products.filter(
@@ -126,7 +136,13 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
       <main key={tab}>
         <header>
           <div>
-            <small>{data.demo ? "DEMO STORE" : "STORE ADMIN"}</small>
+            <small>
+              {seller
+                ? admin.farm.name + " · FARMER"
+                : data.demo
+                  ? "DEMO STORE"
+                  : "STORE ADMIN"}
+            </small>
             <h1>{tab}</h1>
           </div>
           <button
@@ -198,6 +214,7 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
         {tab === "Products" &&
           (editing ? (
             <Editor
+              farm={admin.farm}
               product={editing}
               {...{ action, busy }}
               cancel={() => edit(null)}
@@ -290,16 +307,43 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
                 <Order
                   key={o._id}
                   order={o}
-                  update={(status) => {
-                    if (
-                      !["Cancelled", "Delivered"].includes(status) ||
-                      confirm("Mark this order " + status + "? This is final.")
-                    )
-                      action("orders/" + o._id, { status });
-                  }}
+                  update={
+                    seller
+                      ? null
+                      : (status) => {
+                          if (
+                            !["Cancelled", "Delivered"].includes(status) ||
+                            confirm(
+                              "Mark this order " + status + "? This is final.",
+                            )
+                          )
+                            action("orders/" + o._id, { status });
+                        }
+                  }
                 />
               ))}
           </>
+        )}
+        {tab === "Farmers" && (
+          <Applications sold={sold} farms={admin.farms} {...{ action, busy }} />
+        )}
+        {tab === "Earnings" && (
+          <div className="kc-box">
+            <h2>
+              {money(sold.reduce((n, o) => n + o.total, 0))} · Delivered sales
+            </h2>
+            <p>
+              Gross value of your items in delivered orders. Payments and
+              payouts are handled separately.
+            </p>
+            {sold.map((o) => (
+              <div key={o._id} className="kc-row">
+                <b>#{o._id.slice(-8)}</b>
+                {new Date(o.createdAt).toLocaleDateString()}
+                <span>{money(o.total)}</span>
+              </div>
+            ))}
+          </div>
         )}
         {tab === "Enquiries" && (
           <>

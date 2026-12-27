@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -80,6 +81,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   await stop();
   await start(second._id);
   const admin = await call("admin");
+  const adminCookie = cookie;
   assert.equal(admin.orders.length, 1);
   const listing = {
     name: "Mangoes",
@@ -132,4 +134,81 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   await call("auth/login", { ...buyer, password: "bad-password" }, 401);
   await call("auth/login", buyer);
   assert.equal((await call("me")).orders.length, 1);
+  const loggedInBuyer = cookie;
+  cookie = adminCookie;
+  const manager = cookie;
+  const farm = {
+    name: "Sunrise Farm",
+    loc: "Pune",
+    address: "Private house 123",
+    crops: "Tomatoes, onions",
+  };
+  async function apply(email) {
+    cookie = "";
+    await call("auth/signup", { ...buyer, email });
+    await call("farmer/apply", farm, 201);
+    await call("farmer", null, 403);
+    const id = (await call("me"))._id,
+      session = cookie;
+    cookie = manager;
+    await call("admin/farms/" + id, { status: "Approved" }, 204);
+    cookie = session;
+    return session;
+  }
+  const a = await apply("a@example.com");
+  const upload =
+    "data:image/png;base64," +
+    readFileSync(new URL("../frontend/logo7884.png", import.meta.url)).toString(
+      "base64",
+    );
+  await call(
+    "farmer/products",
+    { ...listing, upload: "data:image/png;base64,AAAA" },
+    400,
+  );
+  await call("farmer/products", { ...listing, upload }, 201);
+  const store = await call("catalog");
+  assert(!JSON.stringify(store).includes(farm.address));
+  const apple = store.products.find((p) => p.seller);
+  assert.equal(apple.farmer, farm.name);
+  const photo = await fetch("http://127.0.0.1:15085" + apple.img);
+  assert.equal(photo.headers.get("content-type"), "image/webp");
+  const b = await apply("b@example.com");
+  await call("farmer/products/" + apple._id, apple, 409);
+  await call("farmer/products/" + apple._id + "/delete", apple, 409);
+  await call("farmer/products", { ...listing, name: "Guava" }, 201);
+  const guava = (await call("catalog")).products.find(
+    (p) => p.name === "Guava",
+  );
+  cookie = loggedInBuyer;
+  await call(
+    "basket",
+    {
+      cart: [
+        { sku: apple.id, qty: 1 },
+        { sku: guava.id, qty: 2 },
+      ],
+      wishlist: [],
+    },
+    204,
+  );
+  const mixed = await call(
+    "orders",
+    { ...values, key: randomUUID(), total: 180 },
+    201,
+  );
+  cookie = manager;
+  await call("admin/orders/" + mixed._id, { status: "Delivered" }, 204);
+  for (const [session, amount] of [
+    [a, 60],
+    [b, 120],
+  ]) {
+    cookie = session;
+    const result = await call("farmer");
+    assert.equal(result.orders[0].total, amount);
+    assert.equal(result.orders[0].items.length, 1);
+    assert.equal(result.orders[0].status, "Delivered");
+    assert(!result.orders[0].phone);
+    await call("admin", null, 403);
+  }
 });

@@ -46,13 +46,39 @@ export function Search({ add, data }) {
     </div>
   );
 }
-export function Products({ data, add, wishlist, wish }) {
+export function Products({ data, add, wishlist, wish, farm, chooseFarm }) {
   const [category, set] = useState("all");
   const items = data.products.filter(
-    (p) => category === "all" || p.category === category,
+    (p) =>
+      (!farm || p.seller === farm) &&
+      (category === "saved"
+        ? wishlist.includes(p.id)
+        : category === "all" || p.category === category),
   );
   return (
     <>
+      {data.farmers.some((f) => f.grower) && (
+        <div className="center">
+          <select
+            className="filter-tab"
+            aria-label="Filter by farm"
+            value={farm}
+            onChange={(e) => {
+              chooseFarm(e.target.value);
+              set("all");
+            }}
+          >
+            <option value="">All farms</option>
+            {data.farmers
+              .filter((f) => f.grower)
+              .map((f) => (
+                <option value={f._id} key={f._id}>
+                  {f.name} · {f.loc}
+                </option>
+              ))}
+          </select>
+        </div>
+      )}
       <div className="filter-tabs reveal">
         {["all", ...categories, "saved"].map((c, i) => (
           <button
@@ -75,10 +101,7 @@ export function Products({ data, add, wishlist, wish }) {
         ))}
       </div>
       <div className="products-grid">
-        {(category === "saved"
-          ? data.products.filter((p) => wishlist.includes(p.id))
-          : items
-        ).map((p) => (
+        {items.map((p) => (
           <article className="product-card" key={p.id}>
             <div className="product-img-wrap">
               <img src={p.img} alt={p.name} loading="lazy" />
@@ -96,6 +119,13 @@ export function Products({ data, add, wishlist, wish }) {
               <div className="product-category">{p.category}</div>
               <div className="product-name">{p.name}</div>
               <div className="product-farmer">👨‍🌾 {p.farmer}</div>
+              {p.stock != null && (
+                <small>
+                  {p.stock
+                    ? p.stock + " " + p.unit + " available"
+                    : "Out of stock"}
+                </small>
+              )}
               <div className="product-footer">
                 <div>
                   <span className="product-price">₹{p.price}</span>
@@ -113,18 +143,24 @@ export function Products({ data, add, wishlist, wish }) {
           </article>
         ))}
       </div>
-      {!(category === "saved" ? wishlist : items).length && (
-        <p className="center">No products here yet.</p>
-      )}
+      {!items.length && <p className="center">No products here yet.</p>}
     </>
   );
 }
-export function Farmers({ rows }) {
+export function Farmers({ rows, chooseFarm }) {
   return rows.map((f) => (
     <div className="farmer-card" key={f._id}>
       <div className="farmer-avatar">{f.emoji}</div>
       <div className="farmer-name">{f.name}</div>
       <div className="farmer-location">📍 {f.loc}</div>
+      {f.grower && (
+        <>
+          <p>{f.grower}</p>
+          <a href="#products" onClick={() => chooseFarm(f._id)}>
+            Shop this farm →
+          </a>
+        </>
+      )}
       <div className="farmer-tags">
         {f.tags.map((t) => (
           <span className="farmer-tag" key={t}>

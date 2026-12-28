@@ -11,12 +11,14 @@ export function testPayments({
 }) {
   const key = process.env.RAZORPAY_KEY_ID || "";
   const secret = process.env.RAZORPAY_KEY_SECRET;
+  const sandbox = process.env.NODE_ENV === "production";
   const enabled =
-    process.env.NODE_ENV !== "production" &&
     /^rzp_test_[a-zA-Z0-9]+$/.test(key) &&
     Boolean(secret);
+  const allowed = user => enabled && (!sandbox || user?.admin === true);
   const Attempt = model("PaymentAttempt", {
     buyer: String,
+    sandbox: Boolean,
     draft: Object,
     gateway: { type: String, unique: true },
     state: String,
@@ -52,8 +54,8 @@ export function testPayments({
     return response.json();
   }
 
-  async function begin(draft) {
-    check(enabled, "Razorpay test mode is unavailable", 400);
+  async function begin(draft, user) {
+    check(allowed(user), "Razorpay test mode is unavailable", 400);
     const amount = draft.total * 100;
     check(
       Number.isSafeInteger(amount) && amount >= 100,
@@ -73,7 +75,8 @@ export function testPayments({
     );
     await Attempt.create({
       buyer: draft.buyer,
-      draft,
+      draft: sandbox ? { total: draft.total, key: draft.key } : draft,
+      sandbox,
       gateway: order.id,
       state: "Pending",
     });
@@ -83,12 +86,13 @@ export function testPayments({
   // If the browser closed before the callback, query the stored order directly.
   // Only a payment confirmed by Razorpay can create a store order.
   app.post("/api/payments/check", limited, async (req, res) => {
-    check(enabled, "Test payments disabled");
+    check(allowed(req.user), "Test payments disabled", 403);
     const gateway = field(req.body.gateway);
     const attempt = await Attempt.findOne({ buyer: req.user.id, gateway });
-    check(attempt, "Payment not found", 404);
+    check(attempt && Boolean(attempt.sandbox) === sandbox, "Payment not found", 404);
     const { draft } = attempt;
-    const prior = await Order.findOne({ key: draft.key, buyer: req.user.id });
+    if (sandbox && attempt.state === "Captured") return res.json({ state: "Captured" });
+    const prior = !sandbox && await Order.findOne({ key: draft.key, buyer: req.user.id });
     if (prior) {
       if (attempt.state !== "Captured")
         await Attempt.updateOne({ _id: attempt.id }, { state: "Captured" });
@@ -138,6 +142,11 @@ export function testPayments({
       424,
     );
     const payment = { paymentId: paid.id, method: paid.method, gateway };
+    // Deployed tests are receipts only. Never call place or mutate inventory.
+    if (sandbox) {
+      await Attempt.updateOne({ _id: attempt.id }, { state: "Captured", ...payment });
+      return res.json({ state: "Captured" });
+    }
     // A short lease guards concurrent callbacks. The unique store key also
     // prevents a duplicate order if a process exits during confirmation.
     const locked = await Attempt.findOneAndUpdate(
@@ -173,8 +182,8 @@ export function testPayments({
   async function history(buyer) {
     return Attempt.find({ buyer })
       .sort("-createdAt")
-      .select("gateway state createdAt draft.total paymentId method")
+      .select("gateway state createdAt draft.total paymentId method sandbox")
       .lean();
   }
-  return { enabled, begin, history };
+  return { enabled, sandbox, begin, history };
 }

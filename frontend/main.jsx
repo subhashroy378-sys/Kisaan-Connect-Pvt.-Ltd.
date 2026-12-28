@@ -479,9 +479,9 @@ function App({ initial, account, options }) {
                   <button className="form-btn" disabled={busy}>
                     {data.demo ? "Place demo order" : "Place order"}
                   </button>
-                  {data.razorpay && <div className="buyer-box">
+                  {(data.razorpay || (data.adminPaymentTest && user.admin)) && <div className="buyer-box">
                     <strong>Razorpay · Test mode</strong>
-                    <small>Try UPI, cards or net banking where available. No real money. Test orders change local stock.</small>
+                    <small>Try UPI, cards or net banking where available. No real money. {data.adminPaymentTest ? "Admin test only. No order, delivery or stock change." : "Test orders change local stock."}</small>
                     <button className="filter-tab" type="submit" value="razorpay" disabled={busy}>
                       {busy ? "Please wait…" : "Test online payment · ₹" + total}
                     </button>
@@ -490,7 +490,7 @@ function App({ initial, account, options }) {
               )}
               {panel === "orders" && (
                 <>
-                  <PaymentHistory user={user} enabled={data.razorpay} busy={busy}
+                  <PaymentHistory user={user} sandbox={data.adminPaymentTest} enabled={(data.razorpay || (data.adminPaymentTest && user.admin))} busy={busy}
                     refresh={gateway => run(()=>confirmPayment(gateway))}/>
                   {!user.orders.length && "No orders yet."}
                   {user.orders.map((o) => (

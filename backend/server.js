@@ -203,7 +203,8 @@ app.get("/api/catalog", async (req, res) =>
     reviews: await Review.find(),
     ratings: await Rating.find().select("sku name stars text createdAt").sort("-createdAt"),
     delivered: await Order.countDocuments({ status: "Delivered", payment:{$exists:false} }),
-    razorpay: payments.enabled,
+    razorpay: payments.enabled && !payments.sandbox,
+    adminPaymentTest: payments.enabled && payments.sandbox,
     demo,
   }),
 );
@@ -360,7 +361,7 @@ app.post("/api/orders", limited, async (req, res) => {
   if (req.body.payment === "razorpay") {
     // Keep online order identifiers in a separate namespace from COD keys.
     draft.key = "rzp-" + randomBytes(16).toString("hex");
-    return res.status(201).json(await payments.begin(draft));
+    return res.status(201).json(await payments.begin(draft, req.user));
   }
   check(!req.body.payment || req.body.payment === "cod", "Unknown payment method");
   res.status(201).json(await place(draft));

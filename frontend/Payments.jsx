@@ -31,7 +31,7 @@ export function pay(options) {
   });
 }
 
-export function PaymentHistory({ user, enabled, busy, refresh }) {
+export function PaymentHistory({ user, enabled, sandbox, busy, refresh }) {
   if (!user.payments?.length) return null;
   return (
     <details className="buyer-box" open={!user.orders.length}>
@@ -49,11 +49,12 @@ export function PaymentHistory({ user, enabled, busy, refresh }) {
           <p>
             {new Date(p.createdAt).toLocaleString("en-IN")} ·{" "}
             {p.method || "Test"}
+            {p.sandbox && " · Simulation only · No store order"}
           </p>
           <small>
             {p.gateway} {p.paymentId}
           </small>
-          {enabled && ["Pending", "Processing", "Failed"].includes(p.state) && (
+          {enabled && Boolean(p.sandbox) === Boolean(user.admin && sandbox) && ["Pending", "Processing", "Failed"].includes(p.state) && (
             <div>
               <button
                 disabled={busy}

@@ -382,3 +382,41 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   await call("auth/login",{email:second.email,password:nextPassword});
   assert.equal((await call("me"))._id,second._id);
 });
+
+test("production Razorpay tests are admin-only receipts", async t => {
+  const { testPayments } = await import("./payments.js");
+  const previous = process.env;
+  t.after(() => { process.env = previous; });
+  process.env = { ...previous, NODE_ENV: "production",
+    RAZORPAY_KEY_ID: "rzp_test_fixture", RAZORPAY_KEY_SECRET: "fixture" };
+  let verify, receipt;
+  const options = {
+    app: { post: (_, __, fn) => { verify = fn; } },
+    model: () => ({
+      create: data => { receipt = data; },
+      findOne: () => receipt,
+      updateOne: (_, data) => Object.assign(receipt, data),
+    }),
+    check: (ok, message) => { if (!ok) throw Error(message); },
+    field: value => value,
+    place: () => assert.fail("No store order allowed"),
+  };
+  const admin = { id: "owner", admin: true };
+  const draft = { key: "test", total: 75, buyer: admin.id, address: "private" };
+  const api = testPayments(options);
+  t.mock.method(globalThis, "fetch", async url => ({
+    ok: true, json: async () => url.endsWith("/orders")
+      ? { id: "order_test", amount: 7500, currency: "INR" }
+      : { items: [{ id: "pay_test", order_id: "order_test", status: "captured",
+          captured: true, amount: 7500, currency: "INR", method: "netbanking" }] }
+  }));
+  await assert.rejects(api.begin(draft, {}), /unavailable/);
+  await api.begin(draft, admin);
+  assert.deepEqual(receipt.draft, { total: 75, key: "test" });
+  const body = { gateway: receipt.gateway };
+  await assert.rejects(verify({ user: {}, body }), /disabled/);
+  await verify({ user: admin, body }, { json: result => assert.deepEqual(result, { state: "Captured" }) });
+  assert.equal(receipt.state, "Captured");
+  process.env.RAZORPAY_KEY_ID = "rzp_live_fixture";
+  assert.equal(testPayments(options).enabled, false);
+});

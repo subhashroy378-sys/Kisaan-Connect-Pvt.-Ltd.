@@ -64,18 +64,9 @@ export function MapLink({ pin }) {
       className="pin-link"
       target="_blank"
       rel="noreferrer"
-      href={
-        "https://www.openstreetmap.org/?mlat=" +
-        pin.lat +
-        "&mlon=" +
-        pin.lng +
-        "#map=17/" +
-        pin.lat +
-        "/" +
-        pin.lng
-      }
+      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pin.lat + "," + pin.lng)}`}
     >
-      View delivery pin ↗
+      View delivery pin in Google Maps ↗
     </a>
   );
 }

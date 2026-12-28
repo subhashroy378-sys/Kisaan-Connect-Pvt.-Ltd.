@@ -218,7 +218,7 @@ function App({ initial, account, options }) {
   async function confirmPayment(gateway, callback) {
     const result = await api("payments/check", {gateway, callback});
     await showPayments();
-    notify(result.order ? "Test payment verified · See My Orders" :
+    notify(data.paymentSimulation && result.state === "Captured" ? "Test payment successful · No order placed" : result.order ? "Test payment verified · See My Orders" :
       "Test payment: " + result.state + " · See payment history");
   }
   function checkout(e) {
@@ -479,9 +479,9 @@ function App({ initial, account, options }) {
                   <button className="form-btn" disabled={busy}>
                     {data.demo ? "Place demo order" : "Place order"}
                   </button>
-                  {(data.razorpay || (data.adminPaymentTest && user.admin)) && <div className="buyer-box">
+                  {(data.razorpay || data.paymentSimulation) && <div className="buyer-box">
                     <strong>Razorpay · Test mode</strong>
-                    <small>Try UPI, cards or net banking where available. No real money. {data.adminPaymentTest ? "Admin test only. No order, delivery or stock change." : "Test orders change local stock."}</small>
+                    <small>Try UPI, cards or net banking where available. No real money. {data.paymentSimulation ? "Simulation only. No order, delivery or stock change." : "Test orders change local stock."}</small>
                     <button className="filter-tab" type="submit" value="razorpay" disabled={busy}>
                       {busy ? "Please wait…" : "Test online payment · ₹" + total}
                     </button>
@@ -490,7 +490,7 @@ function App({ initial, account, options }) {
               )}
               {panel === "orders" && (
                 <>
-                  <PaymentHistory user={user} sandbox={data.adminPaymentTest} enabled={(data.razorpay || (data.adminPaymentTest && user.admin))} busy={busy}
+                  <PaymentHistory user={user} sandbox={data.paymentSimulation} enabled={(data.razorpay || data.paymentSimulation)} busy={busy}
                     refresh={gateway => run(()=>confirmPayment(gateway))}/>
                   {!user.orders.length && "No orders yet."}
                   {user.orders.map((o) => (

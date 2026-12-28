@@ -204,7 +204,7 @@ app.get("/api/catalog", async (req, res) =>
     ratings: await Rating.find().select("sku name stars text createdAt").sort("-createdAt"),
     delivered: await Order.countDocuments({ status: "Delivered", payment:{$exists:false} }),
     razorpay: payments.enabled && !payments.sandbox,
-    adminPaymentTest: payments.enabled && payments.sandbox,
+    paymentSimulation: payments.enabled && payments.sandbox,
     demo,
   }),
 );

@@ -383,7 +383,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   assert.equal((await call("me"))._id,second._id);
 });
 
-test("production Razorpay tests are admin-only receipts", async t => {
+test("production Razorpay tests are receipts for signed-in shoppers only", async t => {
   const { testPayments } = await import("./payments.js");
   const previous = process.env;
   t.after(() => { process.env = previous; });
@@ -394,15 +394,15 @@ test("production Razorpay tests are admin-only receipts", async t => {
     app: { post: (_, __, fn) => { verify = fn; } },
     model: () => ({
       create: data => { receipt = data; },
-      findOne: () => receipt,
+      findOne: ({ buyer }) => buyer === receipt.buyer ? receipt : null,
       updateOne: (_, data) => Object.assign(receipt, data),
     }),
     check: (ok, message) => { if (!ok) throw Error(message); },
     field: value => value,
     place: () => assert.fail("No store order allowed"),
   };
-  const admin = { id: "owner", admin: true };
-  const draft = { key: "test", total: 75, buyer: admin.id, address: "private" };
+  const shopper = { id: "buyer", admin: false };
+  const draft = { key: "test", total: 75, buyer: shopper.id, address: "private" };
   const api = testPayments(options);
   t.mock.method(globalThis, "fetch", async url => ({
     ok: true, json: async () => url.endsWith("/orders")
@@ -411,11 +411,12 @@ test("production Razorpay tests are admin-only receipts", async t => {
           captured: true, amount: 7500, currency: "INR", method: "netbanking" }] }
   }));
   await assert.rejects(api.begin(draft, {}), /unavailable/);
-  await api.begin(draft, admin);
+  await api.begin(draft, shopper);
   assert.deepEqual(receipt.draft, { total: 75, key: "test" });
   const body = { gateway: receipt.gateway };
   await assert.rejects(verify({ user: {}, body }), /disabled/);
-  await verify({ user: admin, body }, { json: result => assert.deepEqual(result, { state: "Captured" }) });
+  await assert.rejects(verify({ user: { id: "other" }, body }), /not found/);
+  await verify({ user: shopper, body }, { json: result => assert.deepEqual(result, { state: "Captured" }) });
   assert.equal(receipt.state, "Captured");
   process.env.RAZORPAY_KEY_ID = "rzp_live_fixture";
   assert.equal(testPayments(options).enabled, false);

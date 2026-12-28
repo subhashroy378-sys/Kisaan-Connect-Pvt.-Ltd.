@@ -54,7 +54,7 @@ export function PaymentHistory({ user, enabled, sandbox, busy, refresh }) {
           <small>
             {p.gateway} {p.paymentId}
           </small>
-          {enabled && Boolean(p.sandbox) === Boolean(user.admin && sandbox) && ["Pending", "Processing", "Failed"].includes(p.state) && (
+          {enabled && Boolean(p.sandbox) === Boolean(sandbox) && ["Pending", "Processing", "Failed"].includes(p.state) && (
             <div>
               <button
                 disabled={busy}

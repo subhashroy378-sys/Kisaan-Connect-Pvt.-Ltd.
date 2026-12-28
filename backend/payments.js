@@ -15,7 +15,7 @@ export function testPayments({
   const enabled =
     /^rzp_test_[a-zA-Z0-9]+$/.test(key) &&
     Boolean(secret);
-  const allowed = user => enabled && (!sandbox || user?.admin === true);
+  const allowed = user => enabled && Boolean(user?.id);
   const Attempt = model("PaymentAttempt", {
     buyer: String,
     sandbox: Boolean,

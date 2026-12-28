@@ -1,6 +1,8 @@
 # Kisaan Connect
 
-The MERN app is in `frontend/` and `backend/`. The top-level HTML and CSS are the earlier static prototype for visual comparison. Opening that HTML or visiting the existing GitHub Pages site will still run the simulation.
+[Live store](https://kisaan-connect-api.onrender.com/) · [Hosting, credentials and updates](HOSTING.md)
+
+Render deploys the MERN app from `feature/mern`. GitHub Pages publishes only the redirect in `pages/` from `main`. The root HTML and CSS remain an archived prototype.
 
 ## Run locally
 

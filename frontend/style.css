@@ -2630,10 +2630,6 @@ footer {
 .hero-badge .organic-photo {width:32px; height:23px; margin-right:5px}
 .feature-icon .store-icon {color:var(--green-mid); stroke-width:1.65}
 .feature-card:hover .store-icon {color:var(--gold)}
-.floating-leaves .leaf {
-  width:1.2em; height:.85em; border-radius:80% 5%;
-  background:center / cover url("./harvest/leaves.webp");
-}
 .filter-tabs .filter-tab {
   display:inline-flex; align-items:center; gap:9px;
   padding:4px 15px 4px 4px;

@@ -2617,3 +2617,35 @@ footer {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Keep the storefront's pill shapes and use real produce for grocery labels. */
+.store-icon, .mini-harvest, .organic-photo {
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.mini-harvest, .category-photo, .organic-photo {object-fit:cover; border-radius:50%}
+.organic-photo {border-radius: 75% 12%; width:1.65em}
+.hero-badge .organic-photo {width:32px; height:23px; margin-right:5px}
+.feature-icon .store-icon {color:var(--green-mid); stroke-width:1.65}
+.feature-card:hover .store-icon {color:var(--gold)}
+.floating-leaves .leaf {
+  width:1.2em; height:.85em; border-radius:80% 5%;
+  background:center / cover url("./harvest/leaves.webp");
+}
+.filter-tabs .filter-tab {
+  display:inline-flex; align-items:center; gap:9px;
+  padding:4px 15px 4px 4px;
+}
+.category-photo {box-shadow:0 0 0 1px #fff8}
+.filter-tabs .filter-tab:last-child {padding-left:14px}
+.product-wishlist {color:var(--green-dark)}
+.product-wishlist[aria-pressed=true] {color:#c33b47}
+.product-farmer svg {vertical-align:middle; margin-right:3px}
+@media(max-width:600px) {
+  .filter-tabs {justify-content:center}
+  .filter-tabs .filter-tab {gap:6px; padding-right:11px}
+  .category-photo {width:31px; height:31px}
+  .hero-badge {letter-spacing:1px; padding-inline:12px}
+}

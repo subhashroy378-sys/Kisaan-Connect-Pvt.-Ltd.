@@ -1,0 +1,7 @@
+vegetables.webp https://images.unsplash.com/photo-1518843875459-f738682238a6
+fruits.webp https://images.unsplash.com/photo-1610832958506-aa56368176cf
+dairy.webp https://images.unsplash.com/photo-1550583724-b2692b85b150
+grains.webp https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b
+spices.webp https://images.unsplash.com/photo-1509358271058-acd22cc93898
+leaves.webp https://images.unsplash.com/photo-1576045057995-568f588f82fb
+all.webp https://images.unsplash.com/photo-1464226184884-fa280b87c399

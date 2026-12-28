@@ -40,12 +40,10 @@ export function startMotion() {
     .querySelectorAll("[data-target]")
     .forEach((el) => cntObs.observe(el));
   (function () {
-    const leaves = ["🌿", "🍃", "🌱", "🍂", "🌾", "🍀"];
     const wrap = document.getElementById("floatingLeaves");
     for (let i = 0; i < 18; i++) {
       const l = document.createElement("div");
       l.className = "leaf";
-      l.textContent = leaves[Math.floor(Math.random() * leaves.length)];
       l.style.cssText = `left:${Math.random() * 100}%;animation-duration:${8 + Math.random() * 14}s;animation-delay:${Math.random() * 10}s;font-size:${1 + Math.random() * 1.5}rem;`;
       wrap.appendChild(l);
     }

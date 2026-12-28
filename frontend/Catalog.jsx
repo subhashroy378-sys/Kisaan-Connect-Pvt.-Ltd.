@@ -1,3 +1,5 @@
+import { Heart, Tractor } from "lucide-react";
+import { harvest } from "./harvest";
 import { Score } from "./Customer";
 import React, { useState } from "react";
 export const categories = ["vegetables", "fruits", "dairy", "grains", "spices"];
@@ -110,23 +112,15 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
           <button onClick={reset}>Clear filters</button>}
       </div>
       <div className="filter-tabs reveal">
-        {["all", ...categories, "saved"].map((c, i) => (
+        {["all", ...categories, "saved"].map(c => (
           <button
             key={c}
             className={"filter-tab " + (category === c ? "active" : "")}
             aria-pressed={category === c} onClick={() => set(c)}
           >
-            {
-              [
-                "All",
-                "🥦 Vegetables",
-                "🍎 Fruits",
-                "🥛 Dairy",
-                "🌾 Grains",
-                "🌶️ Spices",
-                "❤️ Saved",
-              ][i]
-            }
+            {c === "saved" ? <Heart size={19} aria-hidden="true" /> :
+              <img className="category-photo" src={harvest[c]} alt="" width="36" height="36" />}
+            {c[0].toUpperCase() + c.slice(1)}
           </button>
         ))}
       </div>
@@ -136,21 +130,21 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
             <div className="product-img-wrap">
               <img src={p.img} alt={p.name} loading="lazy" role="button" tabIndex={0}
                 onClick={()=>view(p.id)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();view(p.id);}}}/>
-              <span className="product-badge-tag">{p.badge}</span>
+              {p.badge && <span className="product-badge-tag">{p.badge}</span>}
               <button
                 className="product-wishlist"
                 aria-label={"Save " + p.name}
                 aria-pressed={wishlist.includes(p.id)}
                 onClick={() => wish(p.id)}
               >
-                {wishlist.includes(p.id) ? "❤️" : "🤍"}
+                <Heart size={18} aria-hidden="true" fill={wishlist.includes(p.id) ? "currentColor" : "none"} />
               </button>
             </div>
             <div className="product-info">
               <div className="product-category">{p.category}</div>
               <button className="product-name buyer-link" onClick={()=>view(p.id)}>{p.name}</button>
               <Score ratings={data.ratings} sku={p.id}/>
-              <div className="product-farmer">👨‍🌾 {p.farmer}</div>
+              <div className="product-farmer"><Tractor size={15} aria-hidden="true" /> {p.farmer}</div>
               {p.stock != null && (
                 <small>
                   {p.stock

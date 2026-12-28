@@ -1,3 +1,5 @@
+import { House, Info, Users, Star, Phone, Package, ShoppingCart, Truck, HandCoins, BadgeCheck, LockKeyhole } from "lucide-react";
+import { harvest } from "./harvest";
 import {LocationBar} from "./Location";
 import footerLogo from "./logo8700.png";
 import brandLogo from "./logo7884.png";
@@ -72,16 +74,16 @@ export default function Store(props) {
               open("orders");
             }}
           >
-            📦 Orders
+            <Package aria-hidden="true" className="store-icon" /> Orders
           </button>
           <button
-            className="nav-btn cart-btn"
+            className="nav-btn cart-btn" aria-label={"Cart, " + count + " items"}
             onClick={(e) => {
               e.preventDefault();
               open("cart");
             }}
           >
-            🛒{" "}
+            <ShoppingCart aria-hidden="true" className="store-icon" />{" "}
             <span className="cart-badge" id="cartBadge">
               {count}
             </span>
@@ -110,25 +112,25 @@ export default function Store(props) {
       <div className={"mobile-menu " + (menu ? "open" : "")} id="mobileMenu">
         <Search data={data} add={add} />
         <a href="#home" onClick={() => setMenu(false)}>
-          🏠 Home
+          <House aria-hidden="true" className="store-icon" /> Home
         </a>
         <a href="#about" onClick={() => setMenu(false)}>
-          ℹ️ About
+          <Info aria-hidden="true" className="store-icon" /> About
         </a>
         <a href="#products" onClick={() => setMenu(false)}>
-          🥦 Products
+          <img className="mini-harvest" src={harvest.all} alt="" /> Products
         </a>
         <a href="#farmers" onClick={() => setMenu(false)}>
-          👨‍🌾 Farmers
+          <Users aria-hidden="true" className="store-icon" /> Farmers
         </a>
         <a href="#testimonials" onClick={() => setMenu(false)}>
-          ⭐ Reviews
+          <Star aria-hidden="true" className="store-icon" /> Reviews
         </a>
         <a href="#contact" onClick={() => setMenu(false)}>
-          📞 Contact
+          <Phone aria-hidden="true" className="store-icon" /> Contact
         </a>
         <button className="nav-btn" onClick={() => open("orders")}>
-          📦 My Orders
+          <Package aria-hidden="true" className="store-icon" /> My Orders
         </button>
         <button
           className="nav-btn"
@@ -139,9 +141,9 @@ export default function Store(props) {
       </div>{" "}
       <section id="home">
         <div className="hero-bg"></div>
-        <div className="floating-leaves" id="floatingLeaves"></div>
+        <div className="floating-leaves" id="floatingLeaves" aria-hidden="true"></div>
         <div className="hero-content">
-          <div className="hero-badge">🌱 100% Natural &amp; Organic</div>
+          <div className="hero-badge"><img className="organic-photo" src={harvest.leaves} alt="" /> 100% Natural &amp; Organic</div>
           <h1 className="hero-title">
             Fresh From <span className="gold">Farms</span>
             <br />
@@ -154,10 +156,10 @@ export default function Store(props) {
           </p>
           <div className="hero-btns">
             <a href="#products" className="btn-primary">
-              🛒 Shop Now
+              <ShoppingCart aria-hidden="true" className="store-icon" /> Shop Now
             </a>
             <a href="#farmers" className="btn-secondary">
-              👨‍🌾 Meet Farmers
+              <Users aria-hidden="true" className="store-icon" /> Meet Farmers
             </a>
           </div>
           <div className="hero-stats">
@@ -192,7 +194,7 @@ export default function Store(props) {
         </div>
         <div className="features-grid">
           <div className="feature-card reveal reveal-delay-1">
-            <span className="feature-icon">🌿</span>
+            <span className="feature-icon"><img className="organic-photo" src={harvest.leaves} alt="" /></span>
             <div className="feature-title">Farm-Fresh Guarantee</div>
             <p className="feature-text">
               Every product is harvested within 24 hours of delivery, ensuring
@@ -200,7 +202,7 @@ export default function Store(props) {
             </p>
           </div>
           <div className="feature-card reveal reveal-delay-2">
-            <span className="feature-icon">🚚</span>
+            <span className="feature-icon"><Truck aria-hidden="true" className="store-icon" /></span>
             <div className="feature-title">Same-Day Delivery</div>
             <p className="feature-text">
               Our cold-chain logistics ensure your groceries arrive at your door
@@ -208,7 +210,7 @@ export default function Store(props) {
             </p>
           </div>
           <div className="feature-card reveal reveal-delay-3">
-            <span className="feature-icon">💰</span>
+            <span className="feature-icon"><HandCoins aria-hidden="true" className="store-icon" /></span>
             <div className="feature-title">Fair Farmer Prices</div>
             <p className="feature-text">
               We cut out middlemen so farmers earn more and you pay less.
@@ -216,7 +218,7 @@ export default function Store(props) {
             </p>
           </div>
           <div className="feature-card reveal reveal-delay-4">
-            <span className="feature-icon">🏆</span>
+            <span className="feature-icon"><BadgeCheck aria-hidden="true" className="store-icon" /></span>
             <div className="feature-title">Certified Organic</div>
             <p className="feature-text">
               All our produce is certified organic, free from harmful pesticides
@@ -281,7 +283,7 @@ export default function Store(props) {
         <div className="contact-grid">
           <div className="contact-info-cards">
             <div className="contact-info-card reveal">
-              <div className="contact-icon">📞</div>
+              <div className="contact-icon"><Phone aria-hidden="true" className="store-icon" /></div>
               <div>
                 <div className="contact-label">Phone</div>
                 <div className="contact-value">9798851288 &amp; 7091645935</div>
@@ -327,7 +329,7 @@ export default function Store(props) {
             </div>
           </div>
           <div className="contact-form-box reveal reveal-delay-2">
-            <div className="form-title">Send us a Message 🌱</div>
+            <div className="form-title">Send us a Message <img className="organic-photo" src={harvest.leaves} alt="" /></div>
             <form onSubmit={contact}>
               <div className="form-group">
                 <label className="form-label">Your Name</label>
@@ -562,7 +564,7 @@ export default function Store(props) {
             © {new Date().getFullYear()} Kisaan Connect Pvt. Ltd. All rights reserved. Made with ❤️
             for Indian Farmers.
           </div>
-          <div>🔒 Secure Payments | 🌿 100% Organic</div>
+          <div><LockKeyhole aria-hidden="true" className="store-icon" /> Secure Payments | <img className="organic-photo" src={harvest.leaves} alt="" /> 100% Organic</div>
         </div>
       </footer>
       <button

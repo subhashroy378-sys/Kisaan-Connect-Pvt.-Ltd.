@@ -1,3 +1,4 @@
+import BulkStock from "./BulkStock";
 import Settlements from "./Settlements";
 import { Applications, PhotoField } from "./Farm";
 import React, { useState } from "react";
@@ -257,6 +258,7 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
                     Restore previous products
                   </button>
                   <p>Restore up to 15 listings with their original prices and photos. Review each listing and edit its stock before selling.</p>
+                  <BulkStock {...{ products, action, busy }} />
                 </div>
               )}
               {!visible.length && "No products found."}

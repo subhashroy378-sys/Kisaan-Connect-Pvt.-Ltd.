@@ -179,6 +179,8 @@ function App({ initial, account, options }) {
     setAdmin(stats);
     setData(catalog);
     open("admin");
+    if (path === "bulk-stock")
+      notify(result.updated + " stock quantities updated" + (result.skipped ? " · " + result.skipped + " changed elsewhere, review again" : " · Prices unchanged"));
     if (path === "restore-products")
       notify(result.added + " products restored · " + result.skipped + " skipped");
   }

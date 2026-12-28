@@ -81,6 +81,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   await call("auth/signup", buyer);
   await call("admin", null, 403);
   await call("admin/restore-products", {}, 403);
+  await call("admin/bulk-stock", {}, 403);
   await call("basket", { cart: [{ sku: 1, qty: 2 }], wishlist: [1] }, 204);
   const values = {
     phone: "9999999999",
@@ -392,6 +393,19 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   await call("admin/products/" + spinach._id, { ...spinach, name: "Spinach", stock: 7 }, 204);
   assert.deepEqual(await restore(), { added: 0, skipped: 15 });
   assert.equal((await products()).find(p => p.id === spinach.id).stock, 7);
+
+  const bulk = (rows, status) => call("admin/bulk-stock", { rows }, status);
+  const batch = restored.filter(p => p.id > 9000000000000)
+    .map(({ id, updatedAt }) => ({ id, updatedAt, stock: 100 }));
+  await bulk([...batch.slice(1), { ...batch[0], id: 1 }], 400);
+  await bulk([{ ...batch[0], stock: -1 }], 400);
+  assert.deepEqual(await bulk(batch), { updated: 14, skipped: 1 });
+  const afterBulk = await products();
+  for (const p of restored) assert.equal(afterBulk.find(row => row.id === p.id).price, p.price);
+  assert.equal(afterBulk.find(p => p.id === spinach.id).stock, 7);
+  assert.equal(afterBulk.filter(p => p.id > 9000000000000 && p.stock === 100).length, 14);
+  for (const old of beforeRestore)
+    assert.deepEqual(afterBulk.find(p => p.id === old.id), old);
 
   // Changing a password must not revoke the current account's admin role.
   const oldSession = cookie;

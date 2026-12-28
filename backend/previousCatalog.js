@@ -25,3 +25,21 @@ export async function restorePreviousProducts(Product) {
   }
   return { added, skipped: listings.length - added };
 }
+
+export async function updateRestoredProducts(Product, rows, check) {
+  check(Array.isArray(rows) && rows.length > 0 && rows.length <= listings.length);
+  const seen = new Set();
+  const operations = rows.map(row => {
+    check(row && listings.some(p => p.id === row.id) && !seen.has(row.id));
+    seen.add(row.id);
+    const { id, stock, updatedAt } = row;
+    check(Number.isInteger(stock) && stock >= 0 && stock <= 1000000);
+    check(typeof updatedAt === "string" && Number.isFinite(Date.parse(updatedAt)));
+    return { updateOne: {
+      filter: { id, seller: null, archived: { $ne: true }, updatedAt: new Date(updatedAt) },
+      update: { $set: { stock } },
+    } };
+  });
+  const result = await Product.bulkWrite(operations);
+  return { updated: result.matchedCount, skipped: rows.length - result.matchedCount };
+}

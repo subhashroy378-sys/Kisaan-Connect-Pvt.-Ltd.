@@ -253,3 +253,10 @@ select.filter-tab {
 .product-card {
   overflow-wrap: anywhere;
 }
+.kc-bulk {margin-top: 1rem}
+.kc-bulk input[type=number] {display:block; margin:8px 0; width:10rem}
+.kc-bulk .kc-tools {margin:12px 0}
+.kc-stock-line {display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid #d9e3d7; cursor:pointer}
+.kc-stock-line span {flex:1}
+.kc-stock-line small {display:block}
+.kc-stock-line input[type=checkbox] {width:18px; height:18px; accent-color:#195d36}

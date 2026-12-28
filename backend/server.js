@@ -465,7 +465,7 @@ app.use((err, req, res, next) => {
           : err.message,
     );
 });
-const server = app.listen(process.env.PORT || 5000, "127.0.0.1", () =>
+const server = app.listen(process.env.PORT || 5000, production ? "0.0.0.0" : "127.0.0.1", () =>
   console.log("API ready"),
 );
 for (const signal of ["SIGINT", "SIGTERM"])

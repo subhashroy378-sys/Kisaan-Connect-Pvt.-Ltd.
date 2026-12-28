@@ -80,6 +80,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   };
   await call("auth/signup", buyer);
   await call("admin", null, 403);
+  await call("admin/restore-products", {}, 403);
   await call("basket", { cart: [{ sku: 1, qty: 2 }], wishlist: [1] }, 204);
   const values = {
     phone: "9999999999",
@@ -366,6 +367,31 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   assert.equal(meAfter.farm?.status, undefined);
   assert.equal(meAfter.orders.length, history.orders.length);
   assert((await call("admin")).orders.some(o=>o._id===mixed._id));
+
+  const restore = () => call("admin/restore-products", {});
+  const products = async () => (await call("catalog")).products;
+  assert.deepEqual(await restore(), { added: 0, skipped: 15 });
+  // Reproduce the missing catalog only in this test's disposable MongoDB.
+  const { MongoClient } = (await import("mongoose")).default.mongo;
+  const fixture = await MongoClient.connect(testUri);
+  try {
+    await fixture.db().collection("products").deleteMany({ id: { $gte: 2, $lte: 16 } });
+  } finally {
+    await fixture.close();
+  }
+  const beforeRestore = await products();
+  const results = await Promise.all([restore(), restore()]);
+  assert.equal(results[0].added + results[1].added, 15);
+  const restored = await products();
+  assert.equal(restored.length, beforeRestore.length + 15);
+  for (const old of beforeRestore)
+    assert.deepEqual(restored.find(p => p.id === old.id), old);
+  assert(restored.filter(p => p.id > 9000000000000).every(p => p.stock === 0 && p.img.startsWith("https://")));
+  const spinach = restored.find(p => p.name === "Baby Spinach");
+  assert.equal(spinach.price, 30);
+  await call("admin/products/" + spinach._id, { ...spinach, name: "Spinach", stock: 7 }, 204);
+  assert.deepEqual(await restore(), { added: 0, skipped: 15 });
+  assert.equal((await products()).find(p => p.id === spinach.id).stock, 7);
 
   // Changing a password must not revoke the current account's admin role.
   const oldSession = cookie;

@@ -247,6 +247,18 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
                   + Add product
                 </button>
               </div>
+              {!seller && (
+                <div className="kc-box">
+                  <button type="button" className="kc-primary" disabled={busy}
+                    onClick={() => {
+                      if (window.confirm("Restore missing products from the previous website? They will appear as sold out until you set their stock. Existing and archived listings will stay unchanged."))
+                        action("restore-products", {}, () => { search(""); select("All"); });
+                    }}>
+                    Restore previous products
+                  </button>
+                  <p>Restore up to 15 listings with their original prices and photos. Review each listing and edit its stock before selling.</p>
+                </div>
+              )}
               {!visible.length && "No products found."}
               {visible.map((p) => (
                 <div className="kc-row" key={p.id}>

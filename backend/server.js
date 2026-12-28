@@ -1,3 +1,4 @@
+import { restorePreviousProducts } from "./previousCatalog.js";
 import {commissionRate, shares, installSettlements} from "./settlements.js";
 import { testPayments } from "./payments.js";
 import { farmRoutes, publicFarms, availableProducts, manageFarms } from "./farms.js";
@@ -421,6 +422,9 @@ app.use("/api/farmer", farmRoutes({ Product, Order, User, check, field }));
 app.use("/api/admin", (req, res, next) => {
   check(req.user.admin, "Admin access required", 403);
   next();
+});
+app.post("/api/admin/restore-products", async (req, res) => {
+  res.json(await restorePreviousProducts(Product));
 });
 installSettlements(app,Order,check,field);
 app.get("/api/admin", async (req, res) => {

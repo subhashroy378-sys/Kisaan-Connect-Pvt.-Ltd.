@@ -168,7 +168,7 @@ function App({ initial, account, options }) {
       setPanel(next.cart.length ? "cart" : "account");
   }
   async function manage(path, body, role = "admin") {
-    if (path) await api(role + "/" + path, body);
+    const result = path && await api(role + "/" + path, body);
     const [stats, catalog] = await Promise.all([api(role), api("catalog")]);
     if (path?.startsWith("farms/")) {
       const me = await api("me");
@@ -179,6 +179,8 @@ function App({ initial, account, options }) {
     setAdmin(stats);
     setData(catalog);
     open("admin");
+    if (path === "restore-products")
+      notify(result.added + " products restored · " + result.skipped + " skipped");
   }
   function saveCustomer(path, values, message, destination) {
     run(async () => {

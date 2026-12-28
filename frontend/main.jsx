@@ -1,3 +1,4 @@
+import {LocationProvider,MapLink} from "./Location";
 import { loadCheckout, pay, PaymentHistory } from "./Payments";
 import { Login, Security } from "./Access";
 import { Profile, Delivery, Details, Saved, Updates, Purchase } from "./Customer";
@@ -526,6 +527,7 @@ function Order({ order: o, update }) {
         </p>
       ))}
       <p>{o.address && o.address + " · " + o.phone}</p>
+      <MapLink pin={o.pin}/>
       {update && (
         <select
           aria-label="Order status"
@@ -545,7 +547,7 @@ function Order({ order: o, update }) {
 }
 const root = createRoot(document.getElementById("root"));
 Promise.all([api("catalog"), api("me"), api("security/options").catch(()=>({}))])
-  .then(([initial, account, options]) => root.render(<App {...{ initial, account, options }} />))
+  .then(([initial, account, options]) => root.render(<LocationProvider><App {...{ initial, account, options }} /></LocationProvider>))
   .catch(() =>
     root.render(<p>Store unavailable. Check the API connection and reload.</p>),
   );

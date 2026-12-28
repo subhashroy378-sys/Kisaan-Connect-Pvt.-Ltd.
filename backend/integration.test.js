@@ -88,7 +88,10 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
     key: randomUUID(),
   };
   await call("orders", { ...values, total: 1 }, 409);
-  await call("orders", { ...values, total: 90 }, 201);
+  await call("orders", {...values,total:90,pinLat:"91",pinLng:"70"},400);
+  await call("orders", {...values,total:90,pinLat:"12"},400);
+  const pinned=await call("orders", { ...values, total: 90,pinLat:"18.5204",pinLng:"73.8567" }, 201);
+  assert.deepEqual(pinned.pin,{lat:18.5204,lng:73.8567});
   const first = cookie;
   cookie = "";
   await call("auth/signup", { ...buyer, email: "second@example.com" });
@@ -249,7 +252,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   );
   const mixed = await call(
     "orders",
-    { ...values, key: randomUUID(), total: 180, lines:[{sku:apple.id,qty:1,price:60},{sku:guava.id,qty:2,price:60}] },
+    { ...values, key: randomUUID(), total: 180,pinLat:"18.5",pinLng:"73.8", lines:[{sku:apple.id,qty:1,price:60},{sku:guava.id,qty:2,price:60}] },
     201,
   );
   cookie = manager;
@@ -275,6 +278,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
     assert.equal(result.orders[0].items.length, 1);
     assert.equal(result.orders[0].status, "Delivered");
     assert(!result.orders[0].phone);
+    assert(!result.orders[0].pin);
     await call("admin", null, 403);
   }
 

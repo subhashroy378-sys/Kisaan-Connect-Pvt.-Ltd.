@@ -86,6 +86,7 @@ const Rating = model("Rating", {
 });
 const Order = model("Order", {
   buyer: String,
+  pin: {type: new mongoose.Schema({lat:Number,lng:Number},{_id:false}),default:undefined},
   payment: Object,
   commissionBps: Number,
   ledger: {type:Array,select:false,default:undefined},
@@ -339,7 +340,14 @@ app.post("/api/orders", limited, async (req, res) => {
     "Cart changed. Refresh and review your order.",
     409,
   );
-  const draft = {commissionBps:await commissionRate(),key, items, total, address, phone, buyer:req.user.id, customer:req.user.name};
+  let pin;
+  const {pinLat,pinLng}=req.body;
+  if(pinLat!==undefined || pinLng!==undefined){
+    const valid=(s,bound)=>typeof s==="string" && /^-?\d{1,3}(?:\.\d{1,6})?$/.test(s) && Math.abs(Number(s))<=bound;
+    check(valid(pinLat,90)&&valid(pinLng,180),"Choose a valid delivery pin");
+    pin={lat:Number(pinLat),lng:Number(pinLng)};
+  }
+  const draft = {pin,commissionBps:await commissionRate(),key, items, total, address, phone, buyer:req.user.id, customer:req.user.name};
   if (req.body.payment === "razorpay") {
     // Keep online order identifiers in a separate namespace from COD keys.
     draft.key = "rzp-" + randomBytes(16).toString("hex");

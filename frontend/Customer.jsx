@@ -1,3 +1,4 @@
+import {CheckoutLocation,MapLink} from "./Location";
 import React,{useState} from "react";
 import {downloadInvoice} from "./invoice";
 import "./customer.css";
@@ -31,12 +32,14 @@ export function Delivery({user}) {
   const list=user.addresses||[];
   const [selected,choose]=useState(list.length?"0":"");
   const a=list[selected];
+  const [address,fill]=useState(a?.address||"");
   return <>
-    {list.length>0&&<label>Deliver to<select value={selected} onChange={e=>choose(e.target.value)}>
+    {list.length>0&&<label>Deliver to<select value={selected} onChange={e=>{choose(e.target.value);fill(list[e.target.value]?.address||"")}}>
       {list.map((row,i)=><option key={i} value={i}>{row.label} · {row.address.slice(0,30)}</option>)}
       <option value="">Another address</option>
     </select></label>}
-    <textarea key={"address"+selected} name="address" defaultValue={a?.address} placeholder="Delivery address including PIN" minLength={8} maxLength={500} required/>
+    <CheckoutLocation key={selected} address={address} fill={fill}/>
+    <textarea name="address" value={address} onChange={e=>fill(e.target.value)} placeholder="Delivery address including PIN" minLength={8} maxLength={500} required/>
     <input key={"phone"+selected} name="phone" type="tel" defaultValue={a?.phone||user.phone} placeholder="10-digit mobile number" pattern="[0-9]{10}" required/>
   </>;
 }
@@ -107,6 +110,7 @@ export function Purchase({order:o,user,save,busy}) {
       {o.status==="Delivered"&&!user.reviewed?.includes(i.sku)&&<ReviewForm item={i} save={save} busy={busy}/>}
     </div>)}
     <p>{o.address} · {o.phone}</p>
+    <MapLink pin={o.pin}/>
     {o.status==="Placed"&&<button disabled={busy} className="filter-tab" onClick={()=>{
       if(confirm("Cancel the entire order?"))save("orders/"+o._id+"/cancel",{},"Order cancelled");
     }}>Cancel order</button>}

@@ -1,3 +1,4 @@
+import {LocationBar} from "./Location";
 import footerLogo from "./logo8700.png";
 import brandLogo from "./logo7884.png";
 import loaderLogo from "./logo40028.png";
@@ -13,7 +14,6 @@ export default function Store(props) {
     menu,
     setMenu,
     open,
-    notify: showToast,
   } = props;
   const [farm, chooseFarm] = useState("");
   const reviews = [
@@ -22,36 +22,6 @@ export default function Store(props) {
     })),
     ...data.reviews,
   ];
-  const [locationHidden, setLocationHidden] = useState(false);
-  function detectLocation() {
-    if (!navigator.geolocation) {
-      showToast("⚠️ Geolocation not supported");
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (p) => {
-        fetch(
-          `https://nominatim.openstreetmap.org/reverse?lat=${p.coords.latitude}&lon=${p.coords.longitude}&format=json`,
-        )
-          .then((r) => r.json())
-          .then((d) => {
-            const loc =
-              d.address.city ||
-              d.address.town ||
-              d.address.village ||
-              "Your area";
-            document.getElementById("locText").textContent =
-              "📍 Delivering to: " + loc;
-            document.getElementById("contactLoc").textContent = loc;
-
-            showToast("📍 Location: " + loc);
-          })
-          .catch(() => showToast("Could not fetch address"));
-      },
-      () => showToast("⚠️ Location access denied"),
-    );
-  }
-
   return (
     <>
       {" "}
@@ -136,25 +106,7 @@ export default function Store(props) {
           </button>
         </div>
       </nav>
-      <div
-        className={"location-bar " + (locationHidden ? "hidden" : "")}
-        id="locationBar"
-      >
-        <span>📍</span>
-        <span className="loc-text" id="locText">
-          Enable location for faster delivery estimates
-        </span>
-        <button className="loc-detect" onClick={detectLocation}>
-          Detect My Location
-        </button>
-        <button
-          className="loc-close"
-          onClick={() => setLocationHidden(true)}
-          title="Close"
-        >
-          ✕
-        </button>
-      </div>
+      <LocationBar/>
       <div className={"mobile-menu " + (menu ? "open" : "")} id="mobileMenu">
         <Search data={data} add={add} />
         <a href="#home" onClick={() => setMenu(false)}>
@@ -607,7 +559,7 @@ export default function Store(props) {
         </div>
         <div className="footer-bottom">
           <div className="footer-copy">
-            © 2026 Kisaan Connect Pvt. Ltd. All rights reserved. Made with ❤️
+            © {new Date().getFullYear()} Kisaan Connect Pvt. Ltd. All rights reserved. Made with ❤️
             for Indian Farmers.
           </div>
           <div>🔒 Secure Payments | 🌿 100% Organic</div>

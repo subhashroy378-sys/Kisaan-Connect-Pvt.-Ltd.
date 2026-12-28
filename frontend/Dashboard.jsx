@@ -1,3 +1,4 @@
+import Settlements from "./Settlements";
 import { Applications, PhotoField } from "./Farm";
 import React, { useState } from "react";
 import { categories } from "./Catalog";
@@ -89,14 +90,14 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
   const seller = admin.seller;
   const sections = seller
     ? ["Overview", "Products", "Orders", "Earnings"]
-    : ["Overview", "Products", "Orders", "Farmers", "Enquiries"];
+    : ["Overview", "Products", "Orders", "Farmers", "Settlements", "Enquiries"];
   const products = seller
     ? data.products.filter((p) => p.seller === seller)
     : data.products;
   const low = products.filter((p) => p.stock != null && p.stock <= 5);
   const sold = orders.filter((o) => o.status === "Delivered" && !o.payment);
   const stats = [
-    ["Delivered sales", money(sold.reduce((a, o) => a + o.total, 0))],
+    ["Gross delivered sales", money(sold.reduce((a, o) => a + o.total, 0))],
     [
       "Open orders",
       orders.filter((o) => stages.slice(0, 3).includes(o.status)).length,
@@ -332,23 +333,8 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
         {tab === "Farmers" && (
           <Applications sold={sold} farms={admin.farms} {...{ action, busy }} />
         )}
-        {tab === "Earnings" && (
-          <div className="kc-box">
-            <h2>
-              {money(sold.reduce((n, o) => n + o.total, 0))} · Delivered sales
-            </h2>
-            <p>
-              Gross value of your items in delivered orders. Payments and
-              payouts are handled separately.
-            </p>
-            {sold.map((o) => (
-              <div key={o._id} className="kc-row">
-                <b>#{o._id.slice(-8)}</b>
-                {new Date(o.createdAt).toLocaleDateString()}
-                <span>{money(o.total)}</span>
-              </div>
-            ))}
-          </div>
+        {(tab === "Earnings" || tab === "Settlements") && (
+          <Settlements {...{admin,action,busy}} />
         )}
         {tab === "Enquiries" && (
           <>

@@ -1,3 +1,4 @@
+import {shares, commissionRate} from "./settlements.js";
 import { Router } from "express";
 import { inventoryRoutes } from "./inventory.js";
 
@@ -34,13 +35,15 @@ export function farmRoutes(deps) {
   });
   router.get("/", async (req, res) => {
     const orders = await Order.find({ "items.seller": req.seller })
-      .select("createdAt items status payment.method")
+      .select("createdAt items status payment.method commissionBps ledger")
       .sort("-createdAt")
       .lean();
     res.json({
       farm: req.user.farm,
       seller: req.seller,
-      orders: orders.map((order) => {
+      commissionBps:await commissionRate(),
+      shares:orders.flatMap(order=>shares(order,req.seller)),
+      orders: orders.map(({ledger,...order}) => {
         const items = order.items.filter((i) => i.seller === req.seller);
         return {
           ...order,

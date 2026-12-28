@@ -253,6 +253,11 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
     201,
   );
   cookie = manager;
+  assert.equal(mixed.commissionBps,1000);
+  const change={order:mixed._id,seller:apple.seller,kind:"Settled",reference:"Example-001",test:false};
+  await call("admin/settlements",change,409);
+  await call("admin/commission",{bps:10001},400);
+  await call("admin/commission",{bps:1250},204);
   await call("admin/orders/" + mixed._id, { status: "Delivered" }, 204);
   for (const [session, amount] of [
     [a, 60],
@@ -260,6 +265,12 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   ]) {
     cookie = session;
     const result = await call("farmer");
+    assert.equal(result.shares.length,1);
+    assert.equal(result.shares[0].fee,amount*10);
+    assert.equal(result.shares[0].net,amount*90);
+    assert.equal(result.shares[0].state,"Pending");
+    assert.equal(result.commissionBps,1250);
+    await call("admin/settlements",change,403);
     assert.equal(result.orders[0].total, amount);
     assert.equal(result.orders[0].items.length, 1);
     assert.equal(result.orders[0].status, "Delivered");
@@ -268,7 +279,21 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   }
 
   cookie = manager;
+  await call("admin/settlements",{...change,test:true},409);
+  await call("admin/settlements",change,204);
+  await call("admin/settlements",change,409);
+  cookie=a;
+  assert.equal((await call("farmer")).shares[0].state,"Settled");
+  cookie=b;
+  assert(!JSON.stringify(await call("farmer")).includes(change.reference));
+  cookie=manager;
+  await call("admin/settlements",{...change,kind:"Refunded"},204);
+  const balance=async()=> (await call("admin")).shares.find(x=>x.order===mixed._id&&x.seller===apple.seller);
+  assert.equal((await balance()).state,"Recovery due");
+  await call("admin/settlements",{...change,kind:"Recovered"},204);
+  assert.equal((await balance()).state,"Recovered");
   cookie=loggedInBuyer;
+  assert(!JSON.stringify(await call("me")).includes(change.reference));
   const review={sku:apple.id,stars:5,text:"Fresh harvest"};
   await call("customer/reviews",review,201);
   await call("customer/reviews",review,409);
@@ -277,6 +302,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   assert.equal(posted.buyer,undefined);
   await call("basket",{cart:[{sku:apple.id,qty:1}],wishlist:[]},204);
   const fresh=await call("orders",{...values,key:randomUUID(),total:60,lines:[{sku:apple.id,qty:1,price:60}]},201);
+  assert.equal(fresh.commissionBps,1250);
   const cancelPath="customer/orders/"+fresh._id+"/cancel";
   cookie=b;
   await call(cancelPath,{},409);
@@ -286,6 +312,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   const cancelled=(await call("me")).orders.find(o=>o._id===fresh._id);
   assert.equal(cancelled.events.at(-1).status,"Cancelled");
   cookie=manager;
+  assert.equal((await call("admin")).shares.find(s=>s.order===fresh._id).state,"Cancelled");
   const farmPath = "admin/farms/" + apple.seller;
   await call(farmPath + "/edit", { ...farm, current:"Approved", name:"Valley Farm" }, 204);
   const listingForA = async () => (await call("catalog")).products.find(p => p.id === apple.id);
@@ -298,6 +325,28 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   cookie = manager;
   await call(farmPath, {current:"Suspended",status:"Approved"}, 204);
   assert.equal((await listingForA()).stock, 1);
+  // Test-mode earnings have their own records and never enter COD balances.
+  cookie=loggedInBuyer;
+  await call("basket",{cart:[{sku:apple.id,qty:1}],wishlist:[]},204);
+  const sandbox=await call("orders",{...values,key:randomUUID(),payment:"razorpay",
+    total:60,lines:[{sku:apple.id,qty:1,price:60}]},201);
+  cookie=manager;
+  await call("admin/commission",{bps:1000},204);
+  cookie=loggedInBuyer;
+  const simulated=(await verify(sandbox.order_id)).order;
+  cookie=manager;
+  await call("admin/orders/"+simulated._id,{status:"Delivered"},204);
+  const testShare=(await call("admin")).shares.find(row=>row.order===simulated._id);
+  assert.equal(testShare.test,true);
+  assert.equal(testShare.fee,750);
+  const simulate={...change,order:simulated._id,reference:"Simulated"};
+  await call("admin/settlements",simulate,409);
+  await call("admin/settlements",{...simulate,test:true},204);
+  cookie=a;
+  const farmerView=await call("farmer");
+  assert.equal(farmerView.shares.find(row=>row.test).state,"Settled");
+  assert.equal(farmerView.shares.find(row=>row.order===mixed._id).state,"Recovered");
+  cookie=manager;
   await call(farmPath, {current:"Approved",status:"Removed"}, 204);
   assert.equal(await listingForA(), undefined);
   cookie = a;

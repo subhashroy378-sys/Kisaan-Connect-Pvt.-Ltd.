@@ -1,0 +1,61 @@
+.kc .payout-report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.kc .payout-controls,
+.kc .payout-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.kc .payout-head {
+  justify-content: space-between;
+}
+.kc .payout-head span {
+  background: #e5f2e4;
+  border-radius: 22px;
+  padding: 7px 14px;
+  font-weight: 700;
+}
+.kc .payout-head .kc-low {
+  background: #fff1e6;
+}
+.kc .payout-event {
+  border-left: 3px solid #f2c74e;
+  padding-left: 10px;
+}
+.kc .payout-report :is(.kc-stats, h2, p) {
+  margin: 0;
+}
+.kc .payout-report .kc-box > * + * {
+  margin-top: 12px;
+}
+.kc .payout-report .kc-stats {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.kc .payout-report .kc-stats strong {
+  font-size: clamp(20px, 2vw, 28px);
+}
+.kc .payout-report label {
+  max-width: 100%;
+}
+.kc .payout-report input[type="number"] {
+  width: 115px;
+}
+.kc .payout-report button:disabled {
+  opacity: 0.6;
+}
+.kc header > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.kc header > div {
+  min-width: 0;
+}
+@media (max-width: 400px) {
+  .kc header {
+    flex-wrap: wrap;
+  }
+}

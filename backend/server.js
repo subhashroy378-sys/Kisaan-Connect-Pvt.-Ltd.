@@ -1,3 +1,4 @@
+import {commissionRate, shares, installSettlements} from "./settlements.js";
 import { testPayments } from "./payments.js";
 import { farmRoutes, publicFarms, availableProducts, manageFarms } from "./farms.js";
 import { inventoryRoutes } from "./inventory.js";
@@ -86,6 +87,8 @@ const Rating = model("Rating", {
 const Order = model("Order", {
   buyer: String,
   payment: Object,
+  commissionBps: Number,
+  ledger: {type:Array,select:false,default:undefined},
   customer:String, events:[{status:String,at:Date}],
   items: Array,
   total: Number,
@@ -336,7 +339,7 @@ app.post("/api/orders", limited, async (req, res) => {
     "Cart changed. Refresh and review your order.",
     409,
   );
-  const draft = {key, items, total, address, phone, buyer:req.user.id, customer:req.user.name};
+  const draft = {commissionBps:await commissionRate(),key, items, total, address, phone, buyer:req.user.id, customer:req.user.name};
   if (req.body.payment === "razorpay") {
     // Keep online order identifiers in a separate namespace from COD keys.
     draft.key = "rzp-" + randomBytes(16).toString("hex");
@@ -401,16 +404,20 @@ app.use("/api/admin", (req, res, next) => {
   check(req.user.admin, "Admin access required", 403);
   next();
 });
-app.get("/api/admin", async (req, res) =>
+installSettlements(app,Order,check,field);
+app.get("/api/admin", async (req, res) => {
+  const orders=await Order.find().select("+ledger").sort("-createdAt").lean();
   res.json({
-    orders: await Order.find().sort("-createdAt"),
+    commissionBps:await commissionRate(),
+    shares:orders.flatMap(o=>shares(o)),
+    orders:orders.map(({ledger,...rest})=>rest),
     queries: await Inquiry.find().sort("-createdAt"),
     customers: await User.countDocuments(),
     farms: await User.find({ "farm.status": { $exists: true } })
       .select("name email farm")
       .sort("-updatedAt"),
-  }),
-);
+  });
+});
 async function restoreStock(items) {
   for (const item of items.filter((i) => i.tracked))
     await Product.updateOne({ id: item.sku }, { $inc: { stock: item.qty } });

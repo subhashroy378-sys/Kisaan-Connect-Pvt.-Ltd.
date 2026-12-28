@@ -360,6 +360,7 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
                   {q.name} · {q.email} · {q.phone}
                 </p>
                 <p>{q.message}</p>
+                {q.alertStatus && <p><small>{q.alertStatus}</small></p>}
                 {q.resolved ? (
                   "Resolved"
                 ) : (

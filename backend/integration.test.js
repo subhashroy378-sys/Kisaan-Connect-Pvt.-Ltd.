@@ -45,6 +45,7 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
         env: {
           ...process.env,
           NODE_ENV: "test",
+          RESEND_API_KEY: "",
           RAZORPAY_KEY_ID:"rzp_test_fixture", RAZORPAY_KEY_SECRET:"fixture",
           MONGODB_URI: testUri,
           SESSION_SECRET: "only-used-in-integration-test",
@@ -96,12 +97,14 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   assert.deepEqual(pinned.pin,{lat:18.5204,lng:73.8567});
   const first = cookie;
   cookie = "";
+  await call("contact", {cName:"Shopper", cEmail:"shopper@example.com", cMsg:"Delivery question"}, 201);
   await call("auth/signup", { ...buyer, email: "second@example.com" });
   const second = await call("me");
   assert.equal(second.orders.length, 0);
   await stop();
   await start(second._id);
   const admin = await call("admin");
+  assert(admin.queries.some(q => q.message === "Delivery question"));
   assert.equal((await call("me"))._id, second._id, "Test account survived the API restart");
   const adminCookie = cookie;
   assert.equal(admin.orders.length, 1);
@@ -460,4 +463,28 @@ test("production Razorpay tests are receipts for signed-in shoppers only", async
   assert.equal(receipt.state, "Captured");
   process.env.RAZORPAY_KEY_ID = "rzp_live_fixture";
   assert.equal(testPayments(options).enabled, false);
+});
+
+test("enquiry alerts address only the sole verified admin", async () => {
+  const { enquiryAlert } = await import("./enquiry-alert.js");
+  const env = {MAIL_FROM:"sender@example.com", RESEND_API_KEY:"fixture"};
+  const admins = [{email:"admin@example.com"}];
+  const User = {find(query) {
+    assert.deepEqual(query, {admin:true,emailVerified:true});
+    return this;
+  }, select(){return this}, limit(){return this}, lean(){return admins}};
+  let calls = 0;
+  const send = async (_, options) => {
+    calls++;
+    assert.deepEqual(JSON.parse(options.body).to, ["admin@example.com"]);
+    return {ok:true};
+  };
+  assert.equal(await enquiryAlert(User,"1",env,send), "Email accepted by Resend");
+  assert.equal(await enquiryAlert(User,"2",env,async()=>({ok:false})), "Email declined by Resend");
+  assert.equal(await enquiryAlert(User,"3",env,async()=>{throw Error()}), "Email alert unconfirmed");
+  admins.push({email:"another@example.com"});
+  await enquiryAlert(User,"4",env,send);
+  admins.length = 0;
+  await enquiryAlert(User,"5",env,send);
+  assert.equal(calls,1);
 });

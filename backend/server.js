@@ -1,3 +1,4 @@
+import { enquiryAlert } from "./enquiry-alert.js";
 import { restorePreviousProducts, updateRestoredProducts } from "./previousCatalog.js";
 import {commissionRate, shares, installSettlements} from "./settlements.js";
 import { testPayments } from "./payments.js";
@@ -101,6 +102,7 @@ const Order = model("Order", {
   key: { type: String, unique: true },
 });
 const Inquiry = model("Inquiry", {
+  alertStatus: String,
   name: String,
   email: String,
   phone: String,
@@ -215,7 +217,8 @@ app.post("/api/logout", (req, res) =>
 );
 app.post("/api/contact", limited, async (req, res) => {
   const { cName, cEmail, cPhone, cSubject, cMsg } = req.body;
-  await Inquiry.create({
+  const enquiry = await Inquiry.create({
+    alertStatus: "Email alert pending",
     name: field(cName),
     email: emailOf(cEmail),
     phone: field(cPhone || "", 0),
@@ -223,6 +226,9 @@ app.post("/api/contact", limited, async (req, res) => {
     message: field(cMsg, 1, 3000),
   });
   res.sendStatus(201);
+  const alertStatus = await enquiryAlert(User, enquiry.id);
+  await Inquiry.updateOne({_id: enquiry._id}, {$set: {alertStatus}})
+    .catch(() => console.warn("Could not record enquiry alert status"));
 });
 app.get("/api/photos/:id", async (req, res) => {
   check(mongoose.isObjectIdOrHexString(req.params.id), "Image not found", 404);

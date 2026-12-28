@@ -2630,18 +2630,53 @@ footer {
 .hero-badge .organic-photo {width:32px; height:23px; margin-right:5px}
 .feature-icon .store-icon {color:var(--green-mid); stroke-width:1.65}
 .feature-card:hover .store-icon {color:var(--gold)}
-.filter-tabs .filter-tab {
-  display:inline-flex; align-items:center; gap:9px;
-  padding:4px 15px 4px 4px;
-}
-.category-photo {box-shadow:0 0 0 1px #fff8}
-.filter-tabs .filter-tab:last-child {padding-left:14px}
 .product-wishlist {color:var(--green-dark)}
 .product-wishlist[aria-pressed=true] {color:#c33b47}
 .product-farmer svg {vertical-align:middle; margin-right:3px}
 @media(max-width:600px) {
-  .filter-tabs {justify-content:center}
-  .filter-tabs .filter-tab {gap:6px; padding-right:11px}
-  .category-photo {width:31px; height:31px}
   .hero-badge {letter-spacing:1px; padding-inline:12px}
+}
+.market-banners {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin-bottom:26px;
+}
+.market-banner {
+  text-align:left; border:none; border-radius:22px; padding:clamp(18px,3vw,40px);
+  background:linear-gradient(95deg,#d6eed0 41%,transparent 78%),url('./harvest/garden.webp') right center/65% auto no-repeat;
+  color:#143f25; cursor:pointer; font:inherit;
+}
+.market-banner.fruits {
+  background-image:linear-gradient(95deg,#ffe3a2 41%,transparent 78%),url('./harvest/orchard.webp');
+}
+.market-banner strong {display:block; font:700 clamp(21px,2.3vw,34px)/1.15 Georgia,serif; max-width:55%}
+.market-banner > span {
+  display:inline-flex; align-items:center; gap:8px; background:#164829; color:white;
+  border-radius:30px; padding:10px 16px; margin-top:18px; font-size:14px; font-weight:700;
+}
+.market-banner:hover > span {background:#246c3a}
+#market-categories {
+  display:grid; grid-template-columns:repeat(6,1fr); gap:clamp(8px,1.6vw,24px);
+  scroll-margin-top:110px; margin-bottom:24px;
+}
+#market-categories button {
+  background:none; border:none; padding:0; cursor:pointer; color:var(--text-mid);
+  font:inherit; font-weight:700; font-size:clamp(12px,1.3vw,17px);
+}
+#market-categories img {
+  display:block; width:100%; height:auto; aspect-ratio:1.25; margin-bottom:10px;
+  border-radius:18px; transition:transform .2s;
+}
+#market-categories button[aria-pressed=true] img {outline:3px solid #28783c; outline-offset:3px}
+#market-categories button[aria-pressed=true] {color:#206532}
+@media(hover:hover) {
+  #market-categories button:hover img {transform:translateY(-4px)}
+}
+#products .market-saved {display:flex; align-items:center; gap:5px; text-decoration:none}
+#products .market-saved[aria-pressed=true] {color:#ac2840}
+@media(max-width:760px) {
+  #market-categories {grid-template-columns:repeat(3,1fr); gap:16px 12px}
+  .market-banners {gap:10px}
+  .market-banner {padding:14px; background-size:100% 100%,cover; background-position:center; border-radius:16px}
+  .market-banner strong {font-size:18px; max-width:80px}
+  .market-banner > span {font-size:11px; padding:7px 8px; gap:3px}
+  #products .market-count {gap:6px; font-size:13px; flex-wrap:wrap}
 }

@@ -1,4 +1,4 @@
-import { Heart, Tractor } from "lucide-react";
+import { ArrowRight, Heart, Tractor } from "lucide-react";
 import { harvest } from "./harvest";
 import { Score } from "./Customer";
 import React, { useState } from "react";
@@ -72,6 +72,26 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
   }
   return (
     <>
+      <div className="market-banners">
+        {[["vegetables", "Salad essentials"], ["fruits", "Fresh fruit picks"]].map(([key, title]) => (
+          <button key={key} className={"market-banner " + key} onClick={() => {
+            reset();
+            set(key);
+            document.getElementById("market-categories").scrollIntoView({block:"start"});
+          }}>
+            <strong>{title}</strong>
+            <span>Shop now <ArrowRight size={16} /></span>
+          </button>
+        ))}
+      </div>
+      <div id="market-categories" className="filter-tabs" role="group" aria-label="Shop by category">
+        {["all", ...categories].map(c => (
+          <button key={c} aria-pressed={category === c} onClick={() => set(c)}>
+            <img className="category-photo" src={harvest[c]} alt="" width="480" height="400" />
+            {c === "all" ? "Shop all" : c[0].toUpperCase() + c.slice(1)}
+          </button>
+        ))}
+      </div>
       <div className="market-tools">
         <input type="search" aria-label="Search all listings" placeholder="Search products or farms"
           value={query} onChange={e => search(e.target.value)} />
@@ -107,22 +127,13 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
           onChange={e => onlyAvailable(e.target.checked)} /> In stock only</label>
       </div>
       <div className="market-count">
+        <button className="market-saved" aria-pressed={category === "saved"}
+          onClick={() => set(category === "saved" ? "all" : "saved")}>
+          <Heart size={16} fill={category === "saved" ? "currentColor" : "none"} /> Saved
+        </button>
         <span role="status">{items.length} {items.length === 1 ? "product" : "products"}</span>
         {(query || sort || inStock || farm || category !== "all") &&
           <button onClick={reset}>Clear filters</button>}
-      </div>
-      <div className="filter-tabs reveal">
-        {["all", ...categories, "saved"].map(c => (
-          <button
-            key={c}
-            className={"filter-tab " + (category === c ? "active" : "")}
-            aria-pressed={category === c} onClick={() => set(c)}
-          >
-            {c === "saved" ? <Heart size={19} aria-hidden="true" /> :
-              <img className="category-photo" src={harvest[c]} alt="" width="36" height="36" />}
-            {c[0].toUpperCase() + c.slice(1)}
-          </button>
-        ))}
       </div>
       <div className="products-grid">
         {items.map((p) => (

@@ -11,6 +11,7 @@ import { installAuth } from "./auth.js";
 import { rateLimit } from "express-rate-limit";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 import sample from "./sample.js";
 
 const production = process.env.NODE_ENV === "production";
@@ -128,7 +129,15 @@ if (process.env.PROMOTE_USER_ID) {
   if (!result.matchedCount) throw Error("Unknown account ID");
 }
 const app = express();
-if (production) app.set("trust proxy", 1);
+if (production) {
+  app.set("trust proxy", 1);
+  const dist = fileURLToPath(new URL("../frontend/dist/", import.meta.url));
+  app.use(express.static(dist, {
+    setHeaders(res, path) {
+      if (path.endsWith(".html")) res.set("Cache-Control", "no-cache");
+    },
+  }));
+}
 const smallBody = express.json({ limit: "32kb" });
 app.use((req, res, next) =>
   /^\/api\/(admin|farmer)\/products(\/|$)/.test(req.path)

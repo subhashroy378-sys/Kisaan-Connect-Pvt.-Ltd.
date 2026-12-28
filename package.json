@@ -6,6 +6,7 @@
   ],
   "scripts": {
     "dev": "concurrently -k \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "postinstall": "node render-build.mjs",
     "build": "npm run build -w frontend",
     "test": "node --test backend/integration.test.js"
   },

@@ -7,7 +7,7 @@ import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHmac } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 test("buyer isolation, checkout, persistence and admin", async (t) => {
@@ -39,12 +39,13 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   async function start(admin = "") {
     server = spawn(
       process.execPath,
-      [fileURLToPath(new URL("./server.js", import.meta.url))],
+      ["--import",new URL("./payment-fixture.js",import.meta.url).href,fileURLToPath(new URL("./server.js", import.meta.url))],
       {
         cwd,
         env: {
           ...process.env,
           NODE_ENV: "test",
+          RAZORPAY_KEY_ID:"rzp_test_fixture", RAZORPAY_KEY_SECRET:"fixture",
           MONGODB_URI: testUri,
           SESSION_SECRET: "only-used-in-integration-test",
           SEED_DEMO: "true",
@@ -124,12 +125,39 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   // A matching total alone cannot identify the basket reviewed in another tab.
   await call("orders", {...values, total:140, lines:[{sku:p.id,qty:1,price:140}]},409);
   assert.equal((await product()).stock, 2);
+  const startPayment = () => call("orders", {...values,key:randomUUID(),payment:"razorpay",
+    total:140,lines:[{sku:p.id,qty:2,price:70}]},201);
+  const verify = (gateway,callback,status) => call("payments/check",{gateway,callback},status);
+  const failed = await startPayment();
+  assert.equal(failed.amount,14000);
+  assert.equal((await verify(failed.order_id)).state,"Failed");
+  await verify((await startPayment()).order_id,undefined,424);
+  const {order_id} = await startPayment();
+  const callback = {razorpay_order_id:order_id,razorpay_payment_id:"pay_Test",
+    razorpay_signature:createHmac("sha256","fixture").update(order_id+"|pay_Test").digest("hex")};
+  await verify(order_id,{...callback,razorpay_signature:"0".repeat(64)},400);
+  cookie=first;
+  await verify(order_id,undefined,404);
+  cookie=adminCookie;
+  assert.equal((await product()).stock,2);
+  assert.equal((await call("me")).cart.length,1);
+  const paid = await verify(order_id,callback);
+  assert.equal(paid.order.payment.method,"upi");
+  assert.equal((await verify(order_id)).order._id,paid.order._id);
+  assert.equal((await product()).stock,0);
+  assert.equal((await call("me")).cart.length,0);
+  await call("customer/orders/"+paid.order._id+"/cancel",{},204);
+  assert.equal((await product()).stock,2);
+  await call("basket", basket, 204);
+  const late = await startPayment();
   const placed = await call(
     "orders",
     { ...values, key: randomUUID(), total: 140, lines:[{sku:p.id,qty:2,price:70}] },
     201,
   );
   assert.equal((await product()).stock, 0);
+  assert.equal((await verify(late.order_id)).state,"Needs review");
+  assert.equal((await product()).stock,0);
   await call(edit, updated, 409);
   await call("basket", basket, 204);
   await call("orders", { ...values, key: randomUUID(), total: 140, lines:[{sku:p.id,qty:2,price:70}] }, 409);

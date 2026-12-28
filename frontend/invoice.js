@@ -73,7 +73,8 @@ export function downloadInvoice(order) {
     line(row);
   }
   begin();
-  line(new Date(order.createdAt).toLocaleDateString("en-IN") + "   ·   Cash on delivery");
+  line(new Date(order.createdAt).toLocaleDateString("en-IN") + (order.payment ? "   ·   TEST ONLY · No real money" : "   ·   Cash on delivery"));
+  if (order.payment) wrap("Razorpay test · " + order.payment.method + " · " + order.payment.paymentId);
   if (order.customer) wrap(order.customer);
   wrap(order.address);
   line(order.phone);

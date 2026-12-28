@@ -34,7 +34,7 @@ export function farmRoutes(deps) {
   });
   router.get("/", async (req, res) => {
     const orders = await Order.find({ "items.seller": req.seller })
-      .select("createdAt items status")
+      .select("createdAt items status payment.method")
       .sort("-createdAt")
       .lean();
     res.json({

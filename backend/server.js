@@ -1,3 +1,4 @@
+import { testPayments } from "./payments.js";
 import { farmRoutes, publicFarms, availableProducts, manageFarms } from "./farms.js";
 import { inventoryRoutes } from "./inventory.js";
 import "dotenv/config";
@@ -84,6 +85,7 @@ const Rating = model("Rating", {
 });
 const Order = model("Order", {
   buyer: String,
+  payment: Object,
   customer:String, events:[{status:String,at:Date}],
   items: Array,
   total: Number,
@@ -187,7 +189,8 @@ app.get("/api/catalog", async (req, res) =>
     farmers: [...(await publicFarms(User)), ...(await Farmer.find())],
     reviews: await Review.find(),
     ratings: await Rating.find().select("sku name stars text createdAt").sort("-createdAt"),
-    delivered: await Order.countDocuments({ status: "Delivered" }),
+    delivered: await Order.countDocuments({ status: "Delivered", payment:{$exists:false} }),
+    razorpay: payments.enabled,
     demo,
   }),
 );
@@ -224,10 +227,12 @@ app.use("/api", async (req, res, next) => {
   check(req.user, "Please sign in", 401);
   next();
 });
+const payments = testPayments({app,model,Order,place,check,field,limited});
 app.get("/api/me", async (req, res) =>
   res.json({
     ...req.user.toObject(),
     googleLinked:Boolean(req.user.googleUid), googleUid:undefined, authVersion:undefined,
+    payments: await payments.history(req.user.id),
     reviewed: await Rating.distinct("sku",{buyer:req.user.id}),
     orders: await Order.find({ buyer: req.user.id }).sort("-createdAt"),
   }),
@@ -296,7 +301,7 @@ app.post("/api/basket", async (req, res) => {
   );
   res.sendStatus(204);
 });
-app.post("/api/orders", async (req, res) => {
+app.post("/api/orders", limited, async (req, res) => {
   const { key, total, lines } = req.body;
   const address = field(req.body.address, 8, 500),
     phone = field(req.body.phone);
@@ -308,7 +313,7 @@ app.post("/api/orders", async (req, res) => {
   const items = [];
   for (const { sku, qty } of req.user.cart) {
     const product = await Product.findOne({ id: sku, ...available });
-    check(product, "Product unavailable");
+    check(product && (product.stock == null || product.stock >= qty), "Stock changed. Check your cart.", 409);
     items.push({
       sku,
       qty,
@@ -331,6 +336,26 @@ app.post("/api/orders", async (req, res) => {
     "Cart changed. Refresh and review your order.",
     409,
   );
+  const draft = {key, items, total, address, phone, buyer:req.user.id, customer:req.user.name};
+  if (req.body.payment === "razorpay") {
+    // Keep online order identifiers in a separate namespace from COD keys.
+    draft.key = "rzp-" + randomBytes(16).toString("hex");
+    return res.status(201).json(await payments.begin(draft));
+  }
+  check(!req.body.payment || req.body.payment === "cod", "Unknown payment method");
+  res.status(201).json(await place(draft));
+});
+
+async function place(draft) {
+  const {items,buyer} = draft;
+  if (draft.payment) {
+    const available = await availableProducts(User);
+    for (const item of items) {
+      const current = await Product.findOne({id:item.sku,...available});
+      check(current && current.price === item.price && (current.stock != null) === item.tracked,
+        "Listing changed",409);
+    }
+  }
   // Standalone MongoDB supports atomic per-product updates. Undo earlier
   // deductions if a later item sells out or the order insert fails.
   const reserved = [];
@@ -354,23 +379,23 @@ app.post("/api/orders", async (req, res) => {
       reserved.push(item);
     }
     order = await Order.create({
-      key,
-      items,
-      total,
-      address,
-      phone,
-      buyer: req.user.id,
+      ...draft,
       status: "Placed",
-      customer:req.user.name,
       events:[{status:"Placed",at:new Date()}],
     });
   } catch (error) {
     await restoreStock(reserved);
     throw error;
   }
-  await User.updateOne({ _id: req.user.id }, { cart: [] });
-  res.status(201).json(order);
-});
+  // Leave a basket edited in another tab intact.
+  const match = {_id:buyer,cart:{$size:items.length}};
+  items.forEach(({sku,qty},index) => {
+    match["cart."+index+".sku"] = sku;
+    match["cart."+index+".qty"] = qty;
+  });
+  await User.updateOne(match, { cart: [] });
+  return order;
+}
 app.use("/api/farmer", farmRoutes({ Product, Order, User, check, field }));
 app.use("/api/admin", (req, res, next) => {
   check(req.user.admin, "Admin access required", 403);

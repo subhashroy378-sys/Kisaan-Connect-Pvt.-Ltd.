@@ -1,3 +1,4 @@
+import { loadCheckout, pay, PaymentHistory } from "./Payments";
 import { Login, Security } from "./Access";
 import { Profile, Delivery, Details, Saved, Updates, Purchase } from "./Customer";
 import { FarmApplication } from "./Farm";
@@ -206,20 +207,46 @@ function App({ initial, account, options }) {
     const interval = setInterval(poll, 30000);
     return () => { active = false; clearInterval(interval); };
   }, [user?.orders]);
+  async function showPayments() {
+    const me = await api("me");
+    setUser(me);
+    setBasket(me);
+    open("orders");
+    api("catalog").then(setData).catch(() => notify("Refresh to update stock"));
+  }
+  async function confirmPayment(gateway, callback) {
+    const result = await api("payments/check", {gateway, callback});
+    await showPayments();
+    notify(result.order ? "Test payment verified · See My Orders" :
+      "Test payment: " + result.state + " · See payment history");
+  }
   function checkout(e) {
     e.preventDefault();
     const values = fields(e.currentTarget);
+    const online = e.nativeEvent.submitter?.value === "razorpay";
     run(async () => {
       const lines = items.map(({ sku, qty, price }) => ({ sku, qty, price }));
       let order;
       try {
-        order = await api("orders", { ...values, lines, total, key: orderKey });
+        if (online) await loadCheckout();
+        order = await api("orders", { ...values, lines, total, key: orderKey,
+          payment: online ? "razorpay" : "cod" });
       } catch (error) {
         if (error.status === 409) {
           setBasket(await api("me"));
           open("cart");
         }
         throw error;
+      }
+      if (online) {
+        try {
+          const callback = await pay(order);
+          await confirmPayment(order.order_id, callback);
+        } catch (error) {
+          await showPayments();
+          notify(error.message + " · Check payment history before retrying");
+        }
+        return;
       }
       setUser({ ...user, orders: [order, ...user.orders] });
       setBasket({ cart: [], wishlist });
@@ -451,10 +478,19 @@ function App({ initial, account, options }) {
                   <button className="form-btn" disabled={busy}>
                     {data.demo ? "Place demo order" : "Place order"}
                   </button>
+                  {data.razorpay && <div className="buyer-box">
+                    <strong>Razorpay · Test mode</strong>
+                    <small>Try UPI, cards or net banking where available. No real money. Test orders change local stock.</small>
+                    <button className="filter-tab" type="submit" value="razorpay" disabled={busy}>
+                      {busy ? "Please wait…" : "Test online payment · ₹" + total}
+                    </button>
+                  </div>}
                 </form>
               )}
               {panel === "orders" && (
                 <>
+                  <PaymentHistory user={user} enabled={data.razorpay} busy={busy}
+                    refresh={gateway => run(()=>confirmPayment(gateway))}/>
                   {!user.orders.length && "No orders yet."}
                   {user.orders.map((o) => (
                     <Purchase key={o._id} order={o} user={user} busy={busy} save={saveCustomer}/>
@@ -483,7 +519,7 @@ function Order({ order: o, update }) {
       <strong>
         #{o._id.slice(-8)} · ₹{o.total} · {o.status}
       </strong>
-      <p>{new Date(o.createdAt).toLocaleDateString()} · Cash on delivery</p>
+      <p>{new Date(o.createdAt).toLocaleDateString()} · {o.payment ? "Razorpay test · No real money" : "Cash on delivery"}</p>
       {o.items.map((i) => (
         <p key={i.sku}>
           {i.name} × {i.qty} {i.unit} {i.farmer && " · " + i.farmer}

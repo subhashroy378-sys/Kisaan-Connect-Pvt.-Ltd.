@@ -94,7 +94,7 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
     ? data.products.filter((p) => p.seller === seller)
     : data.products;
   const low = products.filter((p) => p.stock != null && p.stock <= 5);
-  const sold = orders.filter((o) => o.status === "Delivered");
+  const sold = orders.filter((o) => o.status === "Delivered" && !o.payment);
   const stats = [
     ["Delivered sales", money(sold.reduce((a, o) => a + o.total, 0))],
     [
@@ -210,7 +210,7 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
               >
                 <b>#{o._id.slice(-8)}</b>
                 {o.items.map((i) => i.name).join(", ")}
-                <span>{o.status}</span>
+                <span>{o.payment && "Test · "}{o.status}</span>
                 {money(o.total)}
               </button>
             ))}

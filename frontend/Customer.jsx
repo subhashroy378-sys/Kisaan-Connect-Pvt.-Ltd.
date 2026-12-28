@@ -96,7 +96,8 @@ function ReviewForm({item,save,busy}) {
 export function Purchase({order:o,user,save,busy}) {
   return <article className="buyer-box">
     <strong>#{o._id.slice(-8)} · ₹{o.total} · {o.status}</strong>
-    <small>{new Date(o.createdAt).toLocaleString("en-IN")} · Cash on delivery</small>
+    <small>{new Date(o.createdAt).toLocaleString("en-IN")} · {o.payment ? "Razorpay test · " + o.payment.method : "Cash on delivery"}</small>
+    {o.payment && <small>Test payment captured · {o.payment.paymentId} · No real money</small>}
     {o.status!=="Cancelled"&&<ol className="buyer-track" aria-label="Delivery progress">
       {stages.map((s,i)=><li key={s} aria-current={s===o.status?"step":undefined} className={i<=stages.indexOf(o.status)?"reached":""}>{s}</li>)}
     </ol>}

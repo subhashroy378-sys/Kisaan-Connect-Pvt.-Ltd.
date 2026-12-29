@@ -7,6 +7,7 @@ import Dashboard from "./Dashboard";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {Alerts,AlertList} from "./Restock";
+import Saathi from "./Saathi";
 import Store from "./Store";
 import { startMotion } from "./motion";
 import "./style.css";
@@ -109,7 +110,7 @@ function App({ initial, account, options }) {
   useEffect(() => {
     document.body.style.overflow = panel ? "hidden" : "";
     function escape(e) {
-      if (e.key === "Escape") {
+      if (e.key === "Escape" && !e.defaultPrevented) {
         setMenu(false);
         setPanel("");
       }
@@ -303,6 +304,7 @@ function App({ initial, account, options }) {
           count: cart.reduce((s, i) => s + i.qty, 0),
         }}
       />
+      {!panel && !menu && <Saathi products={data.products} view={view}/>}
       {data.demo && <div className="demo">Demo catalog · No deliveries</div>}
       {panel === "cart" && (
         <>

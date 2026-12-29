@@ -299,7 +299,8 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   await call("admin/settlements",{...change,kind:"Refunded"},204);
   const balance=async()=> (await call("admin")).shares.find(x=>x.order===mixed._id&&x.seller===apple.seller);
   assert.equal((await balance()).state,"Recovery due");
-  await call("admin/settlements",{...change,kind:"Recovered"},204);
+  await call("admin/settlements",{...change,kind:"Recovered",reference:""},204);
+  assert.match((await balance()).history.at(-1).reference,/^KC-REC-/);
   assert.equal((await balance()).state,"Recovered");
   cookie=loggedInBuyer;
   assert(!JSON.stringify(await call("me")).includes(change.reference));
@@ -350,7 +351,10 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   assert.equal(testShare.fee,750);
   const simulate={...change,order:simulated._id,reference:"Simulated"};
   await call("admin/settlements",simulate,409);
-  await call("admin/settlements",{...simulate,test:true},204);
+  await call("admin/settlements",{...simulate,test:true,reference:""},204);
+  const receipt = (await call("admin")).shares.find(r=>r.order===simulated._id).history[0];
+  assert.match(receipt.reference,/^TEST-PAY-/);
+  await call("admin/settlements",{...simulate,test:true,reference:""},409);
   cookie=a;
   const farmerView=await call("farmer");
   assert.equal(farmerView.shares.find(row=>row.test).state,"Settled");
@@ -518,4 +522,15 @@ test("restock mail uses a stable delivery key and a single recipient", async () 
   };
   assert.equal(await sendRestock({_id:"123"},{name:"Spinach"},"buyer@example.org",env,send),true);
   assert.equal(await sendRestock({},{},"buyer@example.org",{},send),false);
+});
+
+test("Saathi routes settlement questions and filters by stock and price",async()=>{
+  const {classify,findProducts,accounts}=await import("../frontend/saathi-model.mjs");
+  for(const [q,label] of Object.entries({
+    "how much is pending":"pending","recovery due":"recovery","what reference do I enter":"reference",
+    "my commission":"commission","record refund":"refund","track order":"orders","stock alerts":"alert"
+  })) assert.equal(classify(q),label,q);
+  assert.match(accounts("pending",{rows:[{state:"Pending"}],stats:{"Pending payout":2700}}),/₹27/);
+  const products=[{name:"Peas",price:50,stock:1},{name:"Beans",price:30,stock:0},{name:"Okra",price:80,stock:4}].map(p=>({...p,category:"vegetables"}));
+  assert.deepEqual(findProducts("vegetables under ₹80",products),[products[0]]);
 });

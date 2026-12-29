@@ -1,3 +1,4 @@
+import {randomUUID} from "node:crypto";
 import mongoose from "mongoose";
 
 const Policy = mongoose.model(
@@ -89,7 +90,7 @@ export function installSettlements(app, Order, check, field) {
         (id) => typeof id === "string" && /^[a-f0-9]{24}$/.test(id),
       ),
     );
-    const reference = field(req.body.reference, 3, 80);
+
     const source = await Order.findById(order).select("+ledger").lean();
     const row = source && shares(source, seller)[0];
     check(row, "Unknown farmer share", 404);
@@ -105,6 +106,11 @@ export function installSettlements(app, Order, check, field) {
       409,
     );
     check(req.body.test === row.test, "Check the payment type", 409);
+    // Internal receipt IDs identify ledger entries, never proof of a bank transfer.
+    const code = { Settled:"PAY", Refunded:"REF", Recovered:"REC" }[kind];
+    const reference = req.body.reference == null || req.body.reference === ""
+      ? (row.test ? "TEST-" : "KC-") + code + "-" + randomUUID()
+      : field(req.body.reference, 3, 80);
     const amount = kind === "Refunded" ? row.gross : row.net;
     // Compare the history length inside the write, so simultaneous clicks
     // cannot record the same amount twice on standalone MongoDB.

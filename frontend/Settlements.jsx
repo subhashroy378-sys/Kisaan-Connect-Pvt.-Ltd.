@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import Saathi from "./Saathi";
 import "./settlements.css";
 
 const amount = new Intl.NumberFormat("en-IN", {
@@ -30,7 +31,7 @@ function Entry({ row, action, busy, seller }) {
   const total = kind === "Refunded" ? gross : net;
   function record(e) {
     e.preventDefault();
-    const reference = e.currentTarget.elements.reference.value.trim();
+    const reference = e.currentTarget.elements.reference?.value.trim() || "";
     if (
       !confirm(
         titles[kind] +
@@ -38,7 +39,8 @@ function Entry({ row, action, busy, seller }) {
           money(total) +
           " for " +
           row.farm +
-          "? This is a permanent record. No money will move.",
+          (row.test ? "? Save this simulation only?" : "? Confirm the external transaction has already completed.") +
+          " This entry is permanent. No money will move.",
       )
     )
       return;
@@ -114,16 +116,16 @@ function Entry({ row, action, busy, seller }) {
               unchanged.
             </p>
           )}
-          <div className="payout-controls">
-            <input
+          <p>{row.test ? "A test reference will be generated automatically." : "An internal receipt ID is generated automatically if you leave the reference blank. Keep proof of payment separately."}</p>
+          <div className="payout-controls" key={kind}>
+            {!row.test && <input
               name="reference"
               aria-label="Transaction reference"
-              required
               pattern=".*\S.*"
               minLength={3}
               maxLength={80}
-              placeholder="Reference (no bank details)"
-            />
+              placeholder="Optional UTR or receipt"
+            />}
             <button className="kc-primary" disabled={busy}>
               Confirm record
             </button>
@@ -236,6 +238,7 @@ export default function Settlements({ admin, action, busy }) {
           ? "Test records only. No real payments or payouts."
           : "Manual records only. Verify cash collection and transfers separately."}
       </p>
+      <Saathi key={String(test)+farm} finance={{rows,rate:commissionBps/100,test,stats:Object.fromEntries(stats)}}/>
       <div className="kc-stats">
         {stats.map(([label, value]) => (
           <div key={label} className="kc-box">

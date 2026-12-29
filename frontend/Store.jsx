@@ -261,8 +261,7 @@ export default function Store(props) {
             Every Meal
           </h2>
           <p className="section-sub reveal">
-            These dedicated farmers wake before dawn to grow the freshest
-            produce just for you.
+            Browse produce by farm. This demo uses sample locations in Bihar.
           </p>
         </div>
         <div className="farmers-grid" id="farmersGrid">

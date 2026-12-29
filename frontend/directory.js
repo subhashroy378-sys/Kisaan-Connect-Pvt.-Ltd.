@@ -1,5 +1,15 @@
 // Catalogue-only suppliers have no account ID. Keep these keys out of order data.
 const byName = name => "catalog:" + name.trim().replace(/\s+/g, " ").toLowerCase();
+// Illustrative locations for demo catalogue cards only.
+const demoCities = new Map([
+  ["Ravi Kumar", "Muzaffarpur"], ["Priya Devi", "Samastipur"],
+  ["Mahesh Patil", "Gaya"], ["Leela Bai", "Motihari"],
+  ["Gopal Singh", "Darbhanga"], ["Kamla Yadav", "Patna"],
+  ["Arjun Nair", "Muzaffarpur"], ["Sunita Verma", "Samastipur"],
+  ["Balu Reddy", "Motihari"], ["Meena Joshi", "Gaya"],
+  ["Ram Dayal", "Darbhanga"], ["Kiran Rao", "Patna"],
+].map(([name, city]) => [byName(name), city]));
+
 export function storefront(data) {
   const farmers = data.farmers.map(f => ({...f}));
   const names = new Map(farmers.filter(f => !f.grower).map(f => [byName(f.name), f]));
@@ -9,6 +19,8 @@ export function storefront(data) {
       const key = byName(p.farmer);
       if (!names.has(key)) {
         const entry = {_id:key, name:p.farmer.trim(), catalogOnly:true, tags:[]};
+        const city = demoCities.get(key);
+        if (city) entry.demoLocation = city + ", Bihar";
         names.set(key, entry);
         farmers.push(entry);
       }

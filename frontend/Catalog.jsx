@@ -1,4 +1,4 @@
-import { ArrowRight, Heart, Tractor } from "lucide-react";
+import { ArrowRight, Heart, MapPin, Tractor } from "lucide-react";
 import { harvest } from "./harvest";
 import { Score } from "./Customer";
 import React, { useState } from "react";
@@ -188,17 +188,12 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
 export function Farmers({ rows, chooseFarm }) {
   return rows.map((f) => (
     <div className="farmer-card" key={f._id}>
-      <div className="farmer-avatar">{f.emoji || <Tractor aria-hidden="true" size={32} />}</div>
+      <div className="farmer-avatar"><Tractor aria-hidden="true" size={32} /></div>
       <div className="farmer-name">{f.name}</div>
-      {f.loc && <div className="farmer-location">📍 {f.loc}</div>}
-      {(f.grower || f.listed) && (
-        <>
-          {f.grower && <p>{f.grower}</p>}
-          <a href="#products" onClick={() => chooseFarm(f._id)}>
-            Shop this farm →
-          </a>
-        </>
+      {(f.loc || f.demoLocation) && (
+        <div className="farmer-location"><MapPin size={14} aria-hidden="true" /> {f.loc || f.demoLocation}</div>
       )}
+      {f.grower && f.grower !== "Demo" && <p>{f.grower}</p>}
       <div className="farmer-tags">
         {f.tags.map((t) => (
           <span className="farmer-tag" key={t}>
@@ -206,6 +201,11 @@ export function Farmers({ rows, chooseFarm }) {
           </span>
         ))}
       </div>
+      {(f.grower || f.listed) && (
+        <a href="#products" onClick={() => chooseFarm(f._id)}>
+          Shop this farm <ArrowRight size={16} aria-hidden="true" />
+        </a>
+      )}
     </div>
   ));
 }

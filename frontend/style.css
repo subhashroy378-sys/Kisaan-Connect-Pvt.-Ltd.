@@ -2680,3 +2680,28 @@ footer {
   .market-banner > span {font-size:11px; padding:7px 8px; gap:3px}
   #products .market-count {gap:6px; font-size:13px; flex-wrap:wrap}
 }
+
+.farmer-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.farmer-avatar { color: white; }
+.farmer-location, .farmer-card > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #385841;
+}
+.farmer-card > a {
+  margin-top: auto;
+  padding-top: 16px;
+  color: var(--green-dark);
+  font-size: .88rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.farmer-card:hover > a, .farmer-card:hover > p { color: white; }
+.farmer-card > a:hover { text-decoration: underline; }

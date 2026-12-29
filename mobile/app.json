@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "Kisaan Connect",
+    "slug": "mobile",
+    "owner": "subhashroy378",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/kisaan-icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.kisaanconnect.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#faf9f4",
+        "foregroundImage": "./assets/kisaan-adaptive.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "googleServicesFile": "./google-services.json"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#1a4d1a",
+          "image": "./assets/kisaan-splash.png",
+          "imageWidth": 240,
+          "resizeMode": "contain"
+        }
+      ],
+      "@react-native-google-signin/google-signin"
+    ],
+    "web": {
+      "favicon": "./assets/kisaan-icon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c2bb8641-9b80-4ac4-a991-3c115ee59ada"
+      }
+    }
+  }
+}

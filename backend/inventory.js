@@ -1,4 +1,5 @@
 import express from "express";
+import {movement,schedule} from "./restock.js";
 import sharp from "sharp";
 import { Types } from "mongoose";
 import { Router } from "express";
@@ -63,7 +64,7 @@ export function inventoryRoutes({ Product, User, check, field }) {
         ),
     );
     return {
-      stock,
+      stock, restockDate:schedule(body,stock,check),
       name: field(name),
       description:field(body.description??existing?.description??'',0,1200),
       price,
@@ -97,6 +98,7 @@ export function inventoryRoutes({ Product, User, check, field }) {
     const existing = await Product.findOne(current(req));
     check(existing, "Listing unavailable or changed", 409);
     const product = await Product.findOneAndUpdate(current(req), {
+      ...(existing.stock!==req.body.stock?movement("Set to",req.body.stock):{}),
       $set: await details(req, existing._id, existing),
     });
     check(product, "Listing changed. Refresh and try again.", 409);

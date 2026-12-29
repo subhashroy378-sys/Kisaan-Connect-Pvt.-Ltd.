@@ -12,6 +12,7 @@ const money = (n) => "₹" + n.toLocaleString("en-IN");
 function Editor({ product, action, cancel, busy, farm }) {
   const [upload, setUpload] = useState(""),
     [reading, setReading] = useState(false);
+  const [soldOut,setSoldOut]=useState(product.stock===0);
   function submit(e) {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(e.currentTarget));
@@ -35,13 +36,14 @@ function Editor({ product, action, cancel, busy, farm }) {
         ...(!farm && !product.seller ? { farmer: "Farmer" } : {}),
         unit: "Unit (kg, litre, pack)",
         price: "Price per unit (₹)",
-        stock: "Units in stock",
+        stock: "Units in stock (0 to enable alerts)",
       }).map(([key, label]) => (
         <label key={key}>
           {label}
           <input
             required
             name={key}
+            onChange={key==="stock"?e=>setSoldOut(e.target.value==="0"):undefined}
             defaultValue={product[key] ?? ""}
             type={
               ["price", "stock"].includes(key)
@@ -57,6 +59,9 @@ function Editor({ product, action, cancel, busy, farm }) {
           />
         </label>
       ))}
+      {soldOut && <label>Expected restock (optional, IST)
+        <input type="date" name="restockDate" defaultValue={product.restockDate||""}/>
+      </label>}
       <label style={{gridColumn:"1 / -1"}}>Product description
         <textarea name="description" rows={3} maxLength={1200}
           style={{display:"block",width:"100%",padding:12,font:"inherit",borderRadius:10}}
@@ -113,7 +118,7 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
         .toLowerCase()
         .includes(query.trim().toLowerCase()) &&
       (filter === "All" ||
-        (filter === "Untracked" ? p.stock == null : low.includes(p))),
+        (filter === "Sold out" ? p.stock===0 : filter === "Untracked" ? p.stock == null : low.includes(p))),
   );
   function go(t) {
     setTab(t);
@@ -194,7 +199,7 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
                 </p>
                 {low.slice(0, 4).map((p) => (
                   <p key={p.id}>
-                    {p.name} · {p.stock} {p.unit} left
+                    {p.name} · {p.stock} left · {p.unit} each
                   </p>
                 ))}
                 <button className="kc-primary" onClick={() => go("Products")}>
@@ -242,6 +247,7 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
                 >
                   <option>All</option>
                   <option>5 or fewer</option>
+                  <option>Sold out</option>
                   <option>Untracked</option>
                 </select>
                 <button className="kc-primary" onClick={() => edit({})}>
@@ -273,6 +279,12 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
                   />
                   <div>
                     <b>{p.name}</b>
+                    <small style={{display:"block"}}>{admin.inventory?.[p.id]?.waiting||0} waiting {p.stock===0 && p.restockDate && " · Expected "+p.restockDate}</small>
+                    {!!admin.inventory?.[p.id]?.history.length && <details>
+                      <summary>Stock history</summary>
+                      {admin.inventory[p.id].history.slice().reverse().map((h,i)=>
+                        <p key={i}>{new Date(h.at).toLocaleString("en-IN",{timeZone:"Asia/Kolkata"})} IST · {h.reason} {h.quantity}</p>)}
+                    </details>}
                     <p>
                       {p.farmer} · {money(p.price)}/{p.unit}
                     </p>
@@ -281,7 +293,7 @@ export default function Dashboard({ admin, data, busy, action, close, Order }) {
                     {p.stock == null
                       ? "Untracked"
                       : p.stock
-                        ? p.stock + " " + p.unit + " left"
+                        ? p.stock + " left"
                         : "Sold out"}
                   </span>
                   <div>

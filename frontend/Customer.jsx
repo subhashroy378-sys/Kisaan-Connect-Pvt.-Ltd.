@@ -51,16 +51,17 @@ export function Score({ratings=[],sku}) {
   return <p style={{color:"#855500",fontWeight:700}}>★ {mean.toFixed(1)} · {rows.length} verified</p>;
 }
 
+import {StockNote,NotifyButton} from "./Restock";
 export function Details({product:p,data,wish,wishlist,add}) {
   if(!p)return <p>Product unavailable</p>;
   const farm=data.farmers.find(f=>f._id===p.seller);
   const ratings=(data.ratings||[]).filter(r=>r.sku===p.id);
   return <>
     <img className="buyer-photo" src={p.img} alt={p.name}/>
-    <strong>₹{p.price} / {p.unit} · {p.stock==null?"Available":p.stock+" left"}</strong>
+    <strong>₹{p.price} / {p.unit}</strong><StockNote p={p}/>
     <p>{p.description||p.category+" · Sold by "+p.farmer}</p>
     <div className="buyer-box"><b>{p.farmer}</b>{farm&&<p>{farm.grower} · {farm.loc}</p>}</div>
-    <button disabled={p.stock===0} className="form-btn" onClick={()=>add(p.id)}>{p.stock===0?"Sold out":"Add to cart"}</button>
+    {p.stock===0?<NotifyButton p={p}/>:<button className="form-btn" onClick={()=>add(p.id)}>Add to cart</button>}
     <button className="filter-tab" onClick={()=>wish(p.id)}>{wishlist.includes(p.id)?"Remove from wishlist":"Save to wishlist"}</button>
     <h3>Customer reviews</h3>
     <Score ratings={ratings} sku={p.id}/>
@@ -74,7 +75,7 @@ export function Saved({data,wishlist,wish,view,add}) {
     {!wishlist.length&&<p>Tap the heart on a product to save it here.</p>}
     {data.products.filter(p=>wishlist.includes(p.id)).map(p=><div key={p.id} className="buyer-box">
       <button className="buyer-link" onClick={()=>view(p.id)}><img src={p.img} alt=""/>{p.name} · ₹{p.price}/{p.unit}</button>
-      <div><button disabled={p.stock===0} className="filter-tab" onClick={()=>add(p.id)}>{p.stock===0?"Sold out":"+ Add"}</button>
+      <div><StockNote p={p}/>{p.stock===0?<NotifyButton p={p}/>:<button className="filter-tab" onClick={()=>add(p.id)}>+ Add</button>}
       <button className="filter-tab" onClick={()=>wish(p.id)}>Remove</button></div>
     </div>)}
   </>;

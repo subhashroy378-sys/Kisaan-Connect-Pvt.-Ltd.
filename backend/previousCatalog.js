@@ -1,3 +1,4 @@
+import {movement} from "./restock.js";
 import sample from "./sample.js";
 
 // Original GitHub Pages listings 2–16. Stable IDs protect renamed and archived items.
@@ -37,7 +38,7 @@ export async function updateRestoredProducts(Product, rows, check) {
     check(typeof updatedAt === "string" && Number.isFinite(Date.parse(updatedAt)));
     return { updateOne: {
       filter: { id, seller: null, archived: { $ne: true }, updatedAt: new Date(updatedAt) },
-      update: { $set: { stock } },
+      update: { $set: { stock, ...(stock?{restockDate:""}:{}) }, ...movement("Bulk set to",stock) },
     } };
   });
   const result = await Product.bulkWrite(operations);

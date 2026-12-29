@@ -393,10 +393,27 @@ test("buyer isolation, checkout, persistence and admin", async (t) => {
   assert(restored.filter(p => p.id > 9000000000000).every(p => p.stock === 0 && p.img.startsWith("https://")));
   const spinach = restored.find(p => p.name === "Baby Spinach");
   assert.equal(spinach.price, 30);
+  const watch = subscribe => call("restock",{sku:spinach.id,subscribe});
+  assert.equal((await watch(true)).length,1);
+  assert.equal((await watch(true)).length,1);
+  assert.equal((await call("admin")).inventory[spinach.id].waiting,1);
+  assert.equal((await watch(false)).length,0);
+  await watch(true);
+  const editSpinach="admin/products/"+spinach._id;
+  await call(editSpinach,{...spinach,restockDate:"2000-01-01"},400);
+  await call(editSpinach,{...spinach,restockDate:"2099-01-01"},204);
+  Object.assign(spinach,(await products()).find(p=>p.id===spinach.id));
+  assert.equal(spinach.restockDate,"2099-01-01");
   await call("admin/products/" + spinach._id, { ...spinach, name: "Spinach", stock: 7 }, 204);
   assert.deepEqual(await restore(), { added: 0, skipped: 15 });
   assert.equal((await products()).find(p => p.id === spinach.id).stock, 7);
 
+  await call("restock",{sku:spinach.id,subscribe:true},409);
+  await new Promise(resolve=>setTimeout(resolve,750));
+  assert.equal((await call("me")).restocks[0].ready,true);
+  assert.equal((await call("admin")).inventory[spinach.id].history.at(-1).quantity,7);
+  assert.equal((await products()).find(p=>p.id===spinach.id).movements,undefined);
+  await watch(false);
   const bulk = (rows, status) => call("admin/bulk-stock", { rows }, status);
   const batch = restored.filter(p => p.id > 9000000000000)
     .map(({ id, updatedAt }) => ({ id, updatedAt, stock: 100 }));
@@ -487,4 +504,18 @@ test("enquiry alerts address only the sole verified admin", async () => {
   admins.length = 0;
   await enquiryAlert(User,"5",env,send);
   assert.equal(calls,1);
+});
+
+test("restock mail uses a stable delivery key and a single recipient", async () => {
+  const {sendRestock}=await import("./restock.js");
+  const env={MAIL_FROM:"shop@example.org",RESEND_API_KEY:"fixture"};
+  const send=async (url,options)=>{
+    assert.equal(options.headers["Idempotency-Key"],"restock-123");
+    const message=JSON.parse(options.body);
+    assert.deepEqual(message.to,["buyer@example.org"]);
+    assert.match(message.text,/Spinach/);
+    return {ok:true};
+  };
+  assert.equal(await sendRestock({_id:"123"},{name:"Spinach"},"buyer@example.org",env,send),true);
+  assert.equal(await sendRestock({},{},"buyer@example.org",{},send),false);
 });

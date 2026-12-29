@@ -1,3 +1,4 @@
+import { installRestock, inventorySummary, movement } from "./restock.js";
 import { enquiryAlert } from "./enquiry-alert.js";
 import { restorePreviousProducts, updateRestoredProducts } from "./previousCatalog.js";
 import {commissionRate, shares, installSettlements} from "./settlements.js";
@@ -68,7 +69,8 @@ const Product = model("Product", {
   badge: String,
   seller: String,
   photo: { type: Buffer, select: false },
-  stock: Number,
+  stock: Number, restockDate:String,
+  movements:{type:[{at:Date,reason:String,quantity:Number}],select:false,default:undefined},
   archived: Boolean,
 });
 const Farmer = model("Farmer", {
@@ -248,10 +250,12 @@ app.use("/api", async (req, res, next) => {
   check(req.user, "Please sign in", 401);
   next();
 });
+const restocks = await installRestock(app,User,Product,check,rateLimit({windowMs:60000,limit:30,keyGenerator:req=>req.user.id}));
 const payments = testPayments({app,model,Order,place,check,field,limited});
 app.get("/api/me", async (req, res) =>
   res.json({
     ...req.user.toObject(),
+    restocks:await restocks(req.user.id),
     googleLinked:Boolean(req.user.googleUid), googleUid:undefined, authVersion:undefined,
     payments: await payments.history(req.user.id),
     reviewed: await Rating.distinct("sku",{buyer:req.user.id}),
@@ -397,7 +401,7 @@ async function place(draft) {
           price: item.price,
           stock: { $gte: item.qty },
         },
-        { $inc: { stock: -item.qty } },
+        { $inc: { stock: -item.qty }, ...movement("Order",-item.qty) },
       );
       check(
         result.modifiedCount,
@@ -424,7 +428,7 @@ async function place(draft) {
   await User.updateOne(match, { cart: [] });
   return order;
 }
-app.use("/api/farmer", farmRoutes({ Product, Order, User, check, field }));
+app.use("/api/farmer", farmRoutes({ inventorySummary, Product, Order, User, check, field }));
 app.use("/api/admin", (req, res, next) => {
   check(req.user.admin, "Admin access required", 403);
   next();
@@ -439,6 +443,7 @@ installSettlements(app,Order,check,field);
 app.get("/api/admin", async (req, res) => {
   const orders=await Order.find().select("+ledger").sort("-createdAt").lean();
   res.json({
+    inventory:await inventorySummary(Product,{}),
     commissionBps:await commissionRate(),
     shares:orders.flatMap(o=>shares(o)),
     orders:orders.map(({ledger,...rest})=>rest),
@@ -451,7 +456,7 @@ app.get("/api/admin", async (req, res) => {
 });
 async function restoreStock(items) {
   for (const item of items.filter((i) => i.tracked))
-    await Product.updateOne({ id: item.sku }, { $inc: { stock: item.qty } });
+    await Product.updateOne({ id: item.sku }, { $inc: { stock: item.qty }, $unset:{restockDate:1}, ...movement("Returned",item.qty) });
 }
 app.use("/api/admin/farms", manageFarms({ User, Product, field, check }));
 app.post("/api/admin/orders/:id", async (req, res) => {

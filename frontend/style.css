@@ -2705,3 +2705,28 @@ footer {
 }
 .farmer-card:hover > a, .farmer-card:hover > p { color: white; }
 .farmer-card > a:hover { text-decoration: underline; }
+
+/* Compact grower directory */
+#farmers .farmers-grid {gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+#farmers .farmer-card {padding:18px 12px;border-radius:16px}
+#farmers .farmer-avatar {height:54px;width:54px;margin-bottom:9px}
+#farmers .farmer-avatar svg {width:26px}
+#farmers .farmer-location {margin-bottom:8px}
+#farmers .farmer-card > a {padding-top:10px}
+.kc-stock-note,.kc-back {font-size:.82rem;font-weight:700;margin:6px 0;color:#99490a}
+.kc-back {color:var(--green-mid)}
+.kc-notify {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  color:var(--green-dark);background:var(--green-pale);border:1px solid var(--green-mid);
+  border-radius:24px;min-height:42px;font:inherit;font-size:.84rem;font-weight:700;
+  padding:8px 13px;cursor:pointer;
+}
+.kc-notify:hover,.kc-notify[aria-pressed=true] {background:var(--green-mid);color:white}
+.kc-alert-row {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+@media(max-width:500px){
+  #farmers .farmers-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #farmers .farmer-card {padding:14px 8px}
+  #farmers .farmer-name {font-size:.98rem}
+  #farmers .farmer-location {font-size:.72rem}
+  #farmers .farmer-card > a {font-size:.8rem}
+}

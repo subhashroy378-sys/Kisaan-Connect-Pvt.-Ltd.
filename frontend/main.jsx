@@ -6,6 +6,7 @@ import { FarmApplication } from "./Farm";
 import Dashboard from "./Dashboard";
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
+import {Alerts,AlertList} from "./Restock";
 import Store from "./Store";
 import { startMotion } from "./motion";
 import "./style.css";
@@ -203,6 +204,14 @@ function App({ initial, account, options }) {
       try {
         const current = await api("me");
         if (!active || current?._id !== user._id) return;
+        if(JSON.stringify(current.restocks)!==JSON.stringify(user.restocks)){
+          const catalog=await api("catalog");
+          if(!active)return;
+          setData(catalog);
+          setUser(old=>old && {...old,restocks:current.restocks});
+          const ready=current.restocks.find(a=>a.ready && catalog.products.some(p=>p.id===a.sku && p.stock>0));
+          if(ready)notify(catalog.products.find(p=>p.id===ready.sku).name+" is back in stock");
+        }
         const changed = current.orders.find(o => known.get(o._id) !== o.status);
         if (!changed) return;
         notify("Order #" + changed._id.slice(-8) + " · " + changed.status);
@@ -211,7 +220,7 @@ function App({ initial, account, options }) {
     }
     const interval = setInterval(poll, 30000);
     return () => { active = false; clearInterval(interval); };
-  }, [user?.orders]);
+  }, [user?.orders,user?.restocks]);
   async function showPayments() {
     const me = await api("me");
     setUser(me);
@@ -262,8 +271,22 @@ function App({ initial, account, options }) {
       notify("Order placed · Pay on delivery");
     });
   }
+  // Surface alerts that arrived while the shopper was away.
+  useEffect(()=>{
+    const ready=user?.restocks?.find(a=>a.ready && data.products.some(p=>p.id===a.sku && p.stock>0));
+    if(ready)notify(data.products.find(p=>p.id===ready.sku).name+" is back in stock · See Account");
+  },[user?._id]);
+  function changeAlert(sku,subscribe){
+    if(!user){open("login");notify("Sign in, then tap Notify me");return;}
+    run(async()=>{
+      const restocks=await api("restock",{sku,subscribe});
+      setUser(old=>old && {...old,restocks});
+      const alert=restocks.find(a=>a.sku===sku);
+      notify(!alert?"Alert removed":alert.email?"Stock alert saved · Account and email":"Alert saved · Check Account for updates");
+    });
+  }
   return (
-    <>
+    <Alerts.Provider value={{user,change:changeAlert,busy}}>
       <Store
         {...{
           data,
@@ -414,6 +437,7 @@ function App({ initial, account, options }) {
               {panel === "account" && (
                 <>
                   <p>{user.email}</p>
+                  <AlertList data={data} view={view}/>
                   <small>Account ID · {user._id}</small>
                   <button className="filter-tab" onClick={()=>open("security")}>Account security</button>
                   <button className="filter-tab" onClick={()=>open("profile")}>Profile &amp; addresses</button>
@@ -515,7 +539,7 @@ function App({ initial, account, options }) {
       <div className={"toast " + (message ? "show" : "")} role="status">
         {message}
       </div>
-    </>
+    </Alerts.Provider>
   );
 }
 function Order({ order: o, update }) {

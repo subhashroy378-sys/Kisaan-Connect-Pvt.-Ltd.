@@ -51,7 +51,7 @@ export default function Store(props) {
               <div className="nav-brand-sub">Pvt. Ltd.</div>
             </div>
           </a>
-          <Search data={data} add={add} />
+          <Search data={data} add={add} view={props.view} />
         </div>{" "}
         <ul className="nav-links">
           <li>
@@ -120,7 +120,7 @@ export default function Store(props) {
       </nav>
       <LocationBar/>
       <div className={"mobile-menu " + (menu ? "open" : "")} id="mobileMenu">
-        <Search data={data} add={add} />
+        <Search data={data} add={add} view={props.view} />
         <a href="#home" onClick={() => setMenu(false)}>
           <House aria-hidden="true" className="store-icon" /> Home
         </a>

@@ -1,9 +1,10 @@
 import { ArrowRight, Heart, MapPin, Tractor } from "lucide-react";
+import {StockNote,NotifyButton} from "./Restock";
 import { harvest } from "./harvest";
 import { Score } from "./Customer";
 import React, { useState } from "react";
 export const categories = ["vegetables", "fruits", "dairy", "grains", "spices"];
-export function Search({ add, data }) {
+export function Search({ add, data, view }) {
   const [q, set] = useState("");
   const matches = data.products
     .filter((p) =>
@@ -33,9 +34,8 @@ export function Search({ add, data }) {
                 <button
                   key={p.id}
                   className="search-item"
-                  disabled={p.stock === 0}
                   onClick={() => {
-                    add(p.id);
+                    p.stock===0 ? view(p.id) : add(p.id);
                     set("");
                   }}
                 >
@@ -149,7 +149,7 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
                 }} tabIndex={0}
                 onClick={()=>view(p.id)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();view(p.id);}}}/>
               <span className="category-caption">Category photo</span>
-              {p.label && <span className="product-badge-tag">{p.label}</span>}
+              {p.stock!==0 && p.label && <span className="product-badge-tag">{p.label}</span>}
               <button
                 className="product-wishlist"
                 aria-label={"Save " + p.name}
@@ -164,18 +164,18 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
               <button className="product-name buyer-link" onClick={()=>view(p.id)}>{p.name}</button>
               <Score ratings={data.ratings} sku={p.id}/>
               <div className="product-farmer"><Tractor size={15} aria-hidden="true" /> {p.farmer}</div>
+              <StockNote p={p}/>
               <div className="product-footer">
                 <div>
                   <span className="product-price">₹{p.price}</span>
                   <span className="product-unit"> / {p.unit}</span>
                 </div>
-                <button
-                  disabled={p.stock === 0}
+                {p.stock===0?<NotifyButton p={p}/>:<button
                   className="add-cart-btn"
                   onClick={() => add(p.id)}
                 >
-                  {p.stock === 0 ? "Sold out" : "+ Add"}
-                </button>
+                  + Add
+                </button>}
               </div>
             </div>
           </article>

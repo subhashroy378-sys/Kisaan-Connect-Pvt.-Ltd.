@@ -39,6 +39,7 @@ export function farmRoutes(deps) {
       .sort("-createdAt")
       .lean();
     res.json({
+      inventory:await deps.inventorySummary(deps.Product,{seller:req.seller}),
       farm: req.user.farm,
       seller: req.seller,
       commissionBps:await commissionRate(),

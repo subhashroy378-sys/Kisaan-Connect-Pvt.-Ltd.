@@ -25,8 +25,28 @@ async function proof(client, result) {
   }
 }
 
+function androidGoogle() {
+  return new Promise((resolve, reject) => {
+    const id = crypto.randomUUID();
+    const finish = ({detail}) => {
+      if (detail?.id !== id) return;
+      clearTimeout(timer);
+      window.removeEventListener("kisaan-google", finish);
+      if (detail.token) resolve(detail.token);
+      else reject(new Error(detail.error || "Google sign-in cancelled."));
+    };
+    const timer = setTimeout(() => finish({detail:{id,error:"Google sign-in timed out. Try again."}}), 120000);
+    window.addEventListener("kisaan-google", finish);
+    window.ReactNativeWebView.postMessage(JSON.stringify({type:"kisaan-google",id}));
+  });
+}
+
 export async function googleProof(config) {
   const client = await load(config);
+  if (window.KisaanAndroidGoogle && window.ReactNativeWebView?.postMessage) {
+    const credential = client.sdk.GoogleAuthProvider.credential(await androidGoogle());
+    return proof(client, await client.sdk.signInWithCredential(client.auth, credential));
+  }
   const provider = new client.sdk.GoogleAuthProvider();
   provider.setCustomParameters({prompt:"select_account"});
   return proof(client, await client.sdk.signInWithPopup(client.auth, provider));

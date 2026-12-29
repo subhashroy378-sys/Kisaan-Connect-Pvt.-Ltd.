@@ -148,6 +148,7 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
                   photo.src = harvest[p.category] || harvest.all;
                 }} tabIndex={0}
                 onClick={()=>view(p.id)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();view(p.id);}}}/>
+              <span className="category-caption">Category photo</span>
               {p.label && <span className="product-badge-tag">{p.label}</span>}
               <button
                 className="product-wishlist"

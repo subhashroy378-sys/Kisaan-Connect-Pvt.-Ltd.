@@ -453,7 +453,8 @@ test("production Razorpay tests are receipts for signed-in shoppers only", async
   t.after(() => { process.env = previous; });
   process.env = { ...previous, NODE_ENV: "production",
     RAZORPAY_KEY_ID: "rzp_test_fixture", RAZORPAY_KEY_SECRET: "fixture" };
-  let verify, receipt;
+  let verify, receipt, writes = 0, status = "created";
+  const lineId = "1234567890abcdef12345678";
   const options = {
     app: { post: (_, __, fn) => { verify = fn; } },
     model: () => ({
@@ -463,15 +464,20 @@ test("production Razorpay tests are receipts for signed-in shoppers only", async
     }),
     check: (ok, message) => { if (!ok) throw Error(message); },
     field: value => value,
+    User: { updateOne(match, update) {
+      assert.deepEqual(match, {_id:"buyer",cart:{$size:1},"cart.0._id":lineId});
+      assert.deepEqual(update, {$set:{cart:[]}});
+      writes++;
+    }},
     place: () => assert.fail("No store order allowed"),
   };
-  const shopper = { id: "buyer", admin: false };
+  const shopper = { id: "buyer", admin: false, cart: [{_id:lineId}] };
   const draft = { key: "test", total: 75, buyer: shopper.id, address: "private" };
   const api = testPayments(options);
   t.mock.method(globalThis, "fetch", async url => ({
     ok: true, json: async () => url.endsWith("/orders")
       ? { id: "order_test", amount: 7500, currency: "INR" }
-      : { items: [{ id: "pay_test", order_id: "order_test", status: "captured",
+      : { items: [{ id: "pay_test", order_id: "order_test", status,
           captured: true, amount: 7500, currency: "INR", method: "netbanking" }] }
   }));
   await assert.rejects(api.begin(draft, {}), /unavailable/);
@@ -480,7 +486,15 @@ test("production Razorpay tests are receipts for signed-in shoppers only", async
   const body = { gateway: receipt.gateway };
   await assert.rejects(verify({ user: {}, body }), /disabled/);
   await assert.rejects(verify({ user: { id: "other" }, body }), /not found/);
-  await verify({ user: shopper, body }, { json: result => assert.deepEqual(result, { state: "Captured" }) });
+  const checkState = state => verify({user:shopper,body}, {json: result => assert.equal(result.state,state)});
+  await checkState("Pending");
+  status = "failed";
+  await checkState("Failed");
+  assert.equal(writes,0);
+  status = "captured";
+  await checkState("Captured");
+  await checkState("Captured");
+  assert.equal(writes,1);
   assert.equal(receipt.state, "Captured");
   process.env.RAZORPAY_KEY_ID = "rzp_live_fixture";
   assert.equal(testPayments(options).enabled, false);

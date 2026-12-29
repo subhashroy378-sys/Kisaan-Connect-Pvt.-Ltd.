@@ -251,7 +251,7 @@ app.use("/api", async (req, res, next) => {
   next();
 });
 const restocks = await installRestock(app,User,Product,check,rateLimit({windowMs:60000,limit:30,keyGenerator:req=>req.user.id}));
-const payments = testPayments({app,model,Order,place,check,field,limited});
+const payments = testPayments({app,model,Order,User,place,check,field,limited});
 app.get("/api/me", async (req, res) =>
   res.json({
     ...req.user.toObject(),

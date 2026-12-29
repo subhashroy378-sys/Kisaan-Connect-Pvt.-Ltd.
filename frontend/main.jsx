@@ -511,7 +511,7 @@ function App({ initial, account, options }) {
                   </button>
                   {(data.razorpay || data.paymentSimulation) && <div className="buyer-box">
                     <strong>Razorpay · Test mode</strong>
-                    <small>Try UPI, cards or net banking where available. No real money. {data.paymentSimulation ? "Simulation only. No order, delivery or stock change." : "Test orders change local stock."}</small>
+                    <small>Try UPI, cards or net banking where available. No real money. {data.paymentSimulation ? "Successful tests clear your unchanged cart. No order, delivery or stock change." : "Test orders change local stock."}</small>
                     <button className="filter-tab" type="submit" value="razorpay" disabled={busy}>
                       {busy ? "Please wait…" : "Test online payment · ₹" + total}
                     </button>

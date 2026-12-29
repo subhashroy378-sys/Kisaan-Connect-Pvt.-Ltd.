@@ -4,6 +4,7 @@ export function testPayments({
   app,
   model,
   Order,
+  User,
   place,
   check,
   field,
@@ -20,6 +21,7 @@ export function testPayments({
     buyer: String,
     sandbox: Boolean,
     draft: Object,
+    cartIds: [String],
     gateway: { type: String, unique: true },
     state: String,
     paymentId: String,
@@ -75,6 +77,7 @@ export function testPayments({
     );
     await Attempt.create({
       buyer: draft.buyer,
+      cartIds: sandbox ? user.cart.map(line => String(line._id)) : [],
       draft: sandbox ? { total: draft.total, key: draft.key } : draft,
       sandbox,
       gateway: order.id,
@@ -144,6 +147,14 @@ export function testPayments({
     const payment = { paymentId: paid.id, method: paid.method, gateway };
     // Deployed tests are receipts only. Never call place or mutate inventory.
     if (sandbox) {
+      // Basket saves replace the lines with fresh IDs, even for identical items.
+      // A delayed verification or retry must never clear a newer basket.
+      const ids = attempt.cartIds;
+      if (ids?.length && ids.every(id => /^[a-f0-9]{24}$/i.test(id))) {
+        const match = { _id: req.user.id, cart: { $size: ids.length } };
+        ids.forEach((id, index) => { match[`cart.${index}._id`] = id; });
+        await User.updateOne(match, { $set: { cart: [] } });
+      }
       await Attempt.updateOne({ _id: attempt.id }, { state: "Captured", ...payment });
       return res.json({ state: "Captured" });
     }

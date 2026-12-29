@@ -1,7 +1,7 @@
 import React from "react";
 
 export async function loadCheckout() {
-  if (window.Razorpay) return;
+  if (window.KisaanNativePay === true || window.Razorpay) return;
   await new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
@@ -12,7 +12,32 @@ export async function loadCheckout() {
   });
 }
 
+function nativePay({ key, amount, currency, order_id }) {
+  return new Promise((resolve, reject) => {
+    const id = crypto.randomUUID();
+    function finish(event) {
+      if (event && event.detail?.id !== id) return;
+      clearTimeout(timeout);
+      window.removeEventListener("kisaan-payment-result", finish);
+      // Missing callbacks are reconciled against Razorpay by the server.
+      if (!event) return resolve();
+      if (event.detail.error) return reject(Error(event.detail.error));
+      resolve(event.detail.callback);
+    }
+    const timeout = setTimeout(() => finish(), 300000);
+    window.addEventListener("kisaan-payment-result", finish);
+    try {
+      window.ReactNativeWebView.postMessage(JSON.stringify({
+        type: "kisaan-payment", id, key, amount, currency, order_id
+      }));
+    } catch {
+      finish();
+    }
+  });
+}
+
 export function pay(options) {
+  if (window.KisaanNativePay === true) return nativePay(options);
   return new Promise((resolve) => {
     const checkout = new window.Razorpay({
       ...options,

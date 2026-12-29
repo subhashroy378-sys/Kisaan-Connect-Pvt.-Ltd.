@@ -260,3 +260,43 @@ nav.scrolled ~ .mobile-menu {
   .cart-panel .qty-control { grid-column: 2; justify-self: start; }
   .cart-panel .qty-btn { width: 36px; height: 36px; }
 }
+
+/* Let the price and action align even when seller names wrap. */
+.product-card, .product-info { display:flex; flex-direction:column; min-width:0 }
+.product-info { flex:1; overflow-wrap:anywhere }
+.product-footer { margin-top:auto; padding-top:10px; flex-wrap:wrap; gap:6px }
+.product-farmer, .product-unit { color:#536357 }
+.product-wishlist, .hamburger, .nav-btn, .add-cart-btn { min-height:44px; min-width:44px }
+.hamburger { align-items:center; justify-content:center }
+.product-badge-tag {max-width:calc(100% - 76px); overflow-wrap:anywhere}
+@media (min-width:360px) and (max-width:600px) {
+  .products-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 10px }
+  .product-img-wrap {height:auto;aspect-ratio:1.12}
+  .product-info {padding:11px}
+  .product-info p {font-size:.8rem}
+  .product-wishlist {right:6px;top:6px}
+  .product-badge-tag {left:6px;top:12px;max-width:calc(100% - 60px)}
+  .add-cart-btn {width:100%}
+}
+@media(max-width:600px) {
+  .nav-btn {padding-inline:6px}
+  .market-tools input[type=search], .market-tools select {font-size:16px}
+  .market-count button, .market-tools label {min-height:44px}
+}
+@media (hover:none) {
+  .product-card:hover, .add-cart-btn:hover, .product-wishlist:hover {transform:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  html {scroll-behavior:auto}
+  .floating-leaves {display:none}
+  .reveal {opacity:1;transform:none;transition:none}
+}
+.product-img-wrap {background:var(--green-pale)}
+.category-caption {display:none}
+img[data-fallback] + .category-caption {
+  display:block; position:absolute; bottom:0; right:0; padding:3px 8px;
+  background:#143f25; color:white; font-size:12px; pointer-events:none
+}
+@media(max-width:600px) {
+  .scroll-top {right:6px; bottom:calc(6px + env(safe-area-inset-bottom))}
+}

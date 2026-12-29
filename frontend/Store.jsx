@@ -20,6 +20,12 @@ export default function Store(props) {
   } = props;
   const data = React.useMemo(() => storefront(rawData), [rawData]);
   const [farm, chooseFarm] = useState("");
+  React.useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 1281px)");
+    const close = () => setMenu(false);
+    desktop.addEventListener("change", close);
+    return () => desktop.removeEventListener("change", close);
+  }, [setMenu]);
   const [shopSelection, resetShop] = useState(0);
   const reviews = [
     ...(data.ratings || []).map(r => ({
@@ -102,6 +108,7 @@ export default function Store(props) {
           <button
             className={"hamburger " + (menu ? "open" : "")}
             aria-label="Menu"
+            aria-controls="mobileMenu"
             aria-expanded={menu}
             onClick={() => setMenu(!menu)}
           >

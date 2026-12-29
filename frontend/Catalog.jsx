@@ -139,7 +139,14 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
         {items.map((p) => (
           <article className="product-card" key={p.id}>
             <div className="product-img-wrap">
-              <img src={p.img} alt={p.name} loading="lazy" role="button" tabIndex={0}
+              <img key={p.img} src={p.img} alt={p.name} loading="lazy" role="button"
+                onError={e => {
+                  const photo = e.currentTarget;
+                  if (photo.dataset.fallback) return;
+                  photo.dataset.fallback = "true";
+                  photo.alt = p.name + " (category photo)";
+                  photo.src = harvest[p.category] || harvest.all;
+                }} tabIndex={0}
                 onClick={()=>view(p.id)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();view(p.id);}}}/>
               {p.label && <span className="product-badge-tag">{p.label}</span>}
               <button

@@ -1,8 +1,8 @@
 .saathi {
   position: fixed;
   right: 18px;
-  bottom: calc(18px + env(safe-area-inset-bottom));
-  z-index: 505;
+  bottom: calc(18px + var(--saathi-offset, 0px) + env(safe-area-inset-bottom));
+  z-index: 1800;
   color: #123f2d;
   font:
     500 14px/1.45 "Nunito",
@@ -33,15 +33,21 @@ body:has(.saathi) .scroll-top {
   height: 46px;
   background: linear-gradient(135deg, #266e47ee, #093d2df5);
   border: 1px solid #ffffffb0;
-  color: #ffdf70;
+  color: white;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid white;
   box-shadow: 0 4px 16px #143e2933;
   backdrop-filter: blur(14px);
 }
 .saathi .saathi-window {
   position: absolute;
   inset: auto 0 56px auto;
-  width: min(350px, calc(100vw - 32px));
-  max-height: min(510px, calc(100dvh - 105px));
+  width: min(370px, calc(100vw - 32px));
+  max-height: min(
+    490px,
+    calc(var(--saathi-height, 100dvh) - 96px - env(safe-area-inset-bottom))
+  );
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -89,7 +95,8 @@ body:has(.saathi) .scroll-top {
   padding: 16px;
   overflow-wrap: anywhere;
   overscroll-behavior: contain;
-  min-height: 50px;
+  min-height: 0;
+  scrollbar-width: thin;
 }
 .saathi-question {
   background: #d8eedb;
@@ -101,7 +108,8 @@ body:has(.saathi) .scroll-top {
 .saathi-chips {
   display: flex;
   gap: 6px;
-  flex-wrap: wrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
   padding: 0 14px;
 }
 .saathi.saathi :is(.saathi-chips button, .saathi-item) {
@@ -148,7 +156,9 @@ body:has(.saathi) .scroll-top {
 @media (max-width: 600px) {
   .saathi {
     right: 12px;
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    bottom: calc(
+      12px + var(--saathi-offset, 0px) + env(safe-area-inset-bottom)
+    );
   }
 }
 @media (max-height: 460px) {
@@ -162,4 +172,109 @@ body:has(.saathi) .scroll-top {
     margin: 6px;
   }
 }
-body:has(.geo-dialog) .saathi {display:none}
+body:has(.geo-dialog) .saathi {
+  display: none;
+}
+.saathi-launch img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.saathi-title img {
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  border: 1px solid #ffdf80;
+}
+.saathi.saathi .saathi-title button {
+  color: white;
+  background: #ffffff24;
+  border: 1px solid #ffffff45;
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+.saathi .saathi-title,
+.saathi .saathi-chips,
+.saathi form {
+  flex-shrink: 0;
+}
+.saathi .saathi-chips button {
+  flex: none;
+  white-space: nowrap;
+}
+.saathi .saathi-title {
+  background:
+    radial-gradient(ellipse at top right, #42835a, transparent 70%), #0d432f;
+}
+.saathi .saathi-title small {
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.saathi.saathi .saathi-item {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto 16px;
+  gap: 9px;
+  align-items: center;
+  padding: 7px 9px;
+}
+.saathi-item img {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+.saathi-item span {
+  grid-column: 2;
+}
+.saathi .saathi-item small {
+  display: block;
+  color: #54665e;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.saathi-item strong {
+  text-align: right;
+}
+.saathi .saathi-question {
+  margin-top: 4px;
+  background: #176344;
+  color: white;
+}
+.saathi-log > div + div {
+  margin-top: 16px;
+}
+.saathi.saathi input:focus {
+  outline: none;
+}
+.saathi form:focus-within {
+  box-shadow: 0 0 0 2px #29835b55;
+}
+.saathi .saathi-log {
+  padding: 12px 14px;
+}
+body:has(.saathi-window) .scroll-top {
+  visibility: hidden;
+}
+@media (max-height: 350px) {
+  .saathi-title img {
+    width: 32px;
+    height: 32px;
+  }
+  .saathi .saathi-window {
+    inset: auto 0 0 auto;
+    max-height: calc(100dvh - 30px);
+  }
+}
+.saathi.saathi .saathi-launch[aria-expanded="false"],
+.saathi .saathi-title img {
+  background: #fffcf0;
+  border: 1px solid #c4ddbf;
+  padding: 4px;
+  object-fit: contain;
+}
+.saathi-launch img {
+  object-fit: contain;
+}

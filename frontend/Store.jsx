@@ -1,3 +1,4 @@
+import { storefront } from "./directory";
 import { House, Info, Users, Star, Phone, Package, ShoppingCart, Truck, HandCoins, BadgeCheck, LockKeyhole } from "lucide-react";
 import { harvest } from "./harvest";
 import {LocationBar} from "./Location";
@@ -8,7 +9,7 @@ import React, { useState } from "react";
 import { Products, Farmers, Reviews, Search } from "./Catalog";
 export default function Store(props) {
   const {
-    data,
+    data: rawData,
     add,
     user,
     count,
@@ -17,7 +18,9 @@ export default function Store(props) {
     setMenu,
     open,
   } = props;
+  const data = React.useMemo(() => storefront(rawData), [rawData]);
   const [farm, chooseFarm] = useState("");
+  const [shopSelection, resetShop] = useState(0);
   const reviews = [
     ...(data.ratings || []).map(r => ({
       ...r, role: "Verified buyer · " + (data.products.find(p=>p.id===r.sku)?.name || "Kisaan Connect")
@@ -240,7 +243,7 @@ export default function Store(props) {
             Indian farmers.
           </p>
         </div>
-        <Products {...props} farm={farm} chooseFarm={chooseFarm} />
+        <Products {...props} data={data} key={shopSelection} farm={farm} chooseFarm={chooseFarm} />
       </section>{" "}
       <section id="farmers">
         <div className="center">
@@ -256,7 +259,7 @@ export default function Store(props) {
           </p>
         </div>
         <div className="farmers-grid" id="farmersGrid">
-          <Farmers rows={data.farmers} chooseFarm={chooseFarm} />
+          <Farmers rows={data.farmers} chooseFarm={id => {chooseFarm(id); resetShop(n => n + 1);}} />
         </div>
       </section>
       <section id="testimonials">

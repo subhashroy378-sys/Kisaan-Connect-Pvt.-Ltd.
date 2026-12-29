@@ -59,7 +59,7 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
     const text = [p.name, p.category, p.farmer].join(" ").toLowerCase();
     return terms.every(term => text.includes(term)) &&
       (!inStock || p.stock !== 0) &&
-      (!farm || p.seller === farm) &&
+      (!farm || p.farmKey === farm) &&
       (category === "saved" ? wishlist.includes(p.id)
         : category === "all" || p.category === category);
   });
@@ -101,7 +101,7 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
           <option value="desc">Price · High to low</option>
           <option value="name">Name · A to Z</option>
         </select>
-      {data.farmers.some((f) => f.grower) && (
+      {data.farmers.some((f) => f.grower || f.listed) && (
         <div className="center">
           <select
             className="filter-tab"
@@ -114,10 +114,10 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
           >
             <option value="">All farms</option>
             {data.farmers
-              .filter((f) => f.grower)
+              .filter((f) => f.grower || f.listed)
               .map((f) => (
                 <option value={f._id} key={f._id}>
-                  {f.name} · {f.loc}
+                  {f.name}{f.loc && " · " + f.loc}
                 </option>
               ))}
           </select>
@@ -141,7 +141,7 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
             <div className="product-img-wrap">
               <img src={p.img} alt={p.name} loading="lazy" role="button" tabIndex={0}
                 onClick={()=>view(p.id)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();view(p.id);}}}/>
-              {p.badge && <span className="product-badge-tag">{p.badge}</span>}
+              {p.label && <span className="product-badge-tag">{p.label}</span>}
               <button
                 className="product-wishlist"
                 aria-label={"Save " + p.name}
@@ -187,12 +187,12 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
 export function Farmers({ rows, chooseFarm }) {
   return rows.map((f) => (
     <div className="farmer-card" key={f._id}>
-      <div className="farmer-avatar">{f.emoji}</div>
+      <div className="farmer-avatar">{f.emoji || <Tractor aria-hidden="true" size={32} />}</div>
       <div className="farmer-name">{f.name}</div>
-      <div className="farmer-location">📍 {f.loc}</div>
-      {f.grower && (
+      {f.loc && <div className="farmer-location">📍 {f.loc}</div>}
+      {(f.grower || f.listed) && (
         <>
-          <p>{f.grower}</p>
+          {f.grower && <p>{f.grower}</p>}
           <a href="#products" onClick={() => chooseFarm(f._id)}>
             Shop this farm →
           </a>

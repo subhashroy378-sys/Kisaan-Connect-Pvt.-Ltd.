@@ -9,6 +9,7 @@ export default function Saathi({ products, view, finance }) {
     [messages, set] = useState([]),
     [busy, wait] = useState(false);
   const button = useRef(),
+    session = useRef(0),
     input = useRef(),
     log = useRef();
   const prompts = finance
@@ -59,12 +60,16 @@ export default function Saathi({ products, view, finance }) {
     };
   }, []);
   function close() {
+    session.current += 1;
+    set([]);
+    wait(false);
     toggle(false);
     button.current?.focus({ preventScroll: true });
   }
   async function ask(query) {
     const q = query.trim();
     if (!q || busy) return;
+    const requestSession = session.current;
     wait(true);
     input.current.value = "";
     try {
@@ -83,6 +88,7 @@ export default function Saathi({ products, view, finance }) {
         );
       const matched = products && findProducts(q, products);
       const kind = matched ? "results" : await intent(q);
+      if (requestSession !== session.current) return;
       if (finance) text = accounts(kind, finance);
       else if (follow) {
         if (!previous.length)
@@ -142,7 +148,7 @@ export default function Saathi({ products, view, finance }) {
         { q, text, ids: items.map((p) => p.id) },
       ]);
     } finally {
-      wait(false);
+      if (requestSession === session.current) wait(false);
     }
   }
   return (

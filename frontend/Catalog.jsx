@@ -164,13 +164,6 @@ export function Products({ data, add, wishlist, wish, farm, chooseFarm, view }) 
               <button className="product-name buyer-link" onClick={()=>view(p.id)}>{p.name}</button>
               <Score ratings={data.ratings} sku={p.id}/>
               <div className="product-farmer"><Tractor size={15} aria-hidden="true" /> {p.farmer}</div>
-              {p.stock != null && (
-                <small>
-                  {p.stock
-                    ? p.stock + " " + p.unit + " available"
-                    : "Out of stock"}
-                </small>
-              )}
               <div className="product-footer">
                 <div>
                   <span className="product-price">₹{p.price}</span>

@@ -32,9 +32,18 @@ export default function Saathi({ products, view, finance }) {
   }, [messages, open]);
   useEffect(() => {
     const viewport = window.visualViewport;
-    if (!viewport || !open) return;
+    if (!viewport) return;
     const el = button.current.parentElement;
     function fit() {
+      el.style.setProperty("--saathi-width", viewport.width + "px");
+      el.style.setProperty(
+        "--saathi-right",
+        Math.max(0, innerWidth - viewport.width - viewport.offsetLeft) + "px",
+      );
+      el.classList.toggle(
+        "saathi-compact",
+        viewport.height < 460 || viewport.width < 300,
+      );
       el.style.setProperty("--saathi-height", viewport.height + "px");
       el.style.setProperty(
         "--saathi-offset",
@@ -47,9 +56,8 @@ export default function Saathi({ products, view, finance }) {
     return () => {
       viewport.removeEventListener("resize", fit);
       viewport.removeEventListener("scroll", fit);
-      el.style.removeProperty("--saathi-offset");
     };
-  }, [open]);
+  }, []);
   function close() {
     toggle(false);
     button.current?.focus({ preventScroll: true });

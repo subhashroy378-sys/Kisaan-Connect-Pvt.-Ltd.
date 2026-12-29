@@ -1,6 +1,6 @@
 .saathi {
   position: fixed;
-  right: 18px;
+  right: calc(18px + var(--saathi-right, 0px));
   bottom: calc(18px + var(--saathi-offset, 0px) + env(safe-area-inset-bottom));
   z-index: 1800;
   color: #123f2d;
@@ -32,7 +32,6 @@ body:has(.saathi) .scroll-top {
   width: 46px;
   height: 46px;
   background: linear-gradient(135deg, #266e47ee, #093d2df5);
-  border: 1px solid #ffffffb0;
   color: white;
   padding: 0;
   overflow: hidden;
@@ -43,7 +42,7 @@ body:has(.saathi) .scroll-top {
 .saathi .saathi-window {
   position: absolute;
   inset: auto 0 56px auto;
-  width: min(370px, calc(100vw - 32px));
+  width: min(370px, calc(var(--saathi-width, 100vw) - 32px));
   max-height: min(
     490px,
     calc(var(--saathi-height, 100dvh) - 96px - env(safe-area-inset-bottom))
@@ -155,7 +154,7 @@ body:has(.saathi) .scroll-top {
 }
 @media (max-width: 600px) {
   .saathi {
-    right: 12px;
+    right: calc(12px + var(--saathi-right, 0px));
     bottom: calc(
       12px + var(--saathi-offset, 0px) + env(safe-area-inset-bottom)
     );
@@ -258,15 +257,39 @@ body:has(.geo-dialog) .saathi {
 body:has(.saathi-window) .scroll-top {
   visibility: hidden;
 }
-@media (max-height: 350px) {
-  .saathi-title img {
-    width: 32px;
-    height: 32px;
-  }
-  .saathi .saathi-window {
-    inset: auto 0 0 auto;
-    max-height: calc(100dvh - 30px);
-  }
+.saathi-compact .saathi-chips,
+.saathi-compact .saathi-title small {
+  display: none;
+}
+.saathi-compact .saathi-title {
+  padding: 4px 8px;
+}
+.saathi-compact .saathi-title strong {
+  font-size: 14px;
+}
+.saathi-compact .saathi-title img {
+  width: 28px;
+  height: 28px;
+}
+.saathi-compact form {
+  margin: 4px;
+}
+.saathi-compact .saathi-log {
+  padding: 4px 10px;
+}
+.saathi-compact .saathi-window {
+  max-height: calc(
+    var(--saathi-height, 100dvh) - 82px - env(safe-area-inset-bottom)
+  );
+}
+.saathi .saathi-title button {
+  flex-shrink: 0;
+}
+.saathi-title > div {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .saathi.saathi .saathi-launch[aria-expanded="false"],
 .saathi .saathi-title img {
